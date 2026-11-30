@@ -35,7 +35,6 @@ import {
   updateClientPo,
   deleteClientPo,
   getInvoices,
-  createInvoice,
   updateInvoice,
   deleteInvoice,
   getSupplierPos,
@@ -49,11 +48,9 @@ import {
   rejectSupplierInvoice,
   deleteSupplierInvoice,
   getPaymentsReceived,
-  createPaymentReceived,
   updatePaymentReceived,
   deletePaymentReceived,
   getPaymentsMade,
-  createPaymentMade,
   updatePaymentMade,
   deletePaymentMade,
   approveSupplierPayment,
@@ -84,7 +81,6 @@ import {
   voidInvoice,
   voidClientPo,
   voidSupplierPo,
-  recordFinanceAuditLog,
   getFinanceAuditLogs,
   getLockedPeriods,
   lockPeriod,
@@ -104,7 +100,23 @@ import {
   approveGateRecord,
   revokeGateRecord,
   toggleGateChecklistItemRecord,
-  importProjectPlanTx
+  importProjectPlanTx,
+  getAllRoles,
+  getRoleById,
+  createRole,
+  updateRole,
+  deleteRole,
+  getAllPermissions,
+  updateRolePermissions,
+  getUserRolesAndPermissions,
+  assignUserRoles,
+  getUserAccountStatus,
+  updateUserAccountStatus,
+  recordUserLoginSuccess,
+  recordUserLoginFailure,
+  getAllUsersWithRbac,
+  recordSecurityAuditEvent,
+  getSecurityAuditEvents
 } from './db.js';
 import {
   validate,
@@ -212,15 +224,33 @@ export async function authorizePlanAccess(projectId, reqUser, action = 'write') 
   return { allowed: true, user: emp || reqUser, isAdmin: false };
 }
 
-// Helper to sign JWT (8 hour expiry)
-function signToken(user) {
+// Helper to sign JWT with server-authoritative RBAC roles, permissions, and account status (8 hour expiry)
+async function signToken(user) {
+  const userId = String(user.id);
+  const [rbac, accountStatus] = await Promise.all([
+    getUserRolesAndPermissions(userId),
+    getUserAccountStatus(userId)
+  ]);
+
+  const isAdmin = Boolean(
+    user.is_admin ||
+    user.isAdmin ||
+    (user.role || '').toLowerCase() === 'admin' ||
+    rbac.roles.some(r => r.toLowerCase() === 'admin') ||
+    rbac.permissions.includes('admin.manage')
+  );
+
   return jwt.sign(
     {
-      id: user.id,
+      sub: userId,
+      id: userId,
       email: user.email,
       role: user.role || 'Member',
-      isAdmin: Boolean(user.is_admin || (user.role || '').toLowerCase() === 'admin'),
-      userType: user.user_type || 'internal',
+      roles: rbac.roles,
+      permissions: rbac.permissions,
+      mustChangePassword: Boolean(accountStatus.mustChangePassword),
+      isAdmin,
+      userType: user.user_type || user.userType || 'internal',
       organization: user.organization || ''
     },
     JWT_SECRET,
@@ -252,7 +282,7 @@ function sendJson(res, statusCode, data) {
 }
 
 // Connect/Express compatible API middleware handler (also works as Vercel Serverless Function)
-export async function apiHandler(req, res, next) {
+export async function apiHandler(req, res, _next) {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   let pathname = url.pathname;
   const method = req.method.toUpperCase();
@@ -310,6 +340,15 @@ export async function apiHandler(req, res, next) {
         return sendJson(res, 401, { error: 'Invalid email or password' });
       }
 
+      // Check account active status
+      const accountStatus = await getUserAccountStatus(userRow.id);
+      if (!accountStatus.isActive) {
+        return sendJson(res, 403, {
+          error: 'Account deactivated. Please contact an administrator.',
+          code: 'ACCOUNT_DEACTIVATED'
+        });
+      }
+
       const storedHash = userRow.password_hash || '';
       let isValid = false;
       let needsRehash = false;
@@ -326,8 +365,12 @@ export async function apiHandler(req, res, next) {
       }
 
       if (!isValid) {
+        await recordUserLoginFailure(userRow.id);
         return sendJson(res, 401, { error: 'Invalid email or password' });
       }
+
+      // Record successful login
+      await recordUserLoginSuccess(userRow.id);
 
       // Transparent migration: Re-hash legacy SHA-256 with bcrypt with per-user salt
       if (needsRehash) {
@@ -336,10 +379,19 @@ export async function apiHandler(req, res, next) {
         await updatePasswordByEmail(email, newBcryptHash);
       }
 
-      const token = signToken(userRow);
+      const [token, rbac] = await Promise.all([
+        signToken(userRow),
+        getUserRolesAndPermissions(userRow.id)
+      ]);
+
       return sendJson(res, 200, {
         token,
-        user: toEmployeeDto(userRow)
+        user: {
+          ...toEmployeeDto(userRow),
+          roles: rbac.roles,
+          permissions: rbac.permissions,
+          mustChangePassword: Boolean(accountStatus.mustChangePassword)
+        }
       });
     }
 
@@ -381,18 +433,19 @@ export async function apiHandler(req, res, next) {
         organization: 'Volvitech'
       });
 
-      const token = signToken({
-        id: newEmpDto.id,
-        email: newEmpDto.email,
-        role: newEmpDto.role,
-        is_admin: false,
-        user_type: newEmpDto.userType,
-        organization: newEmpDto.organization
-      });
+      const [token, rbac] = await Promise.all([
+        signToken(newEmpDto),
+        getUserRolesAndPermissions(newEmpDto.id)
+      ]);
 
       return sendJson(res, 201, {
         token,
-        user: newEmpDto
+        user: {
+          ...newEmpDto,
+          roles: rbac.roles,
+          permissions: rbac.permissions,
+          mustChangePassword: false
+        }
       });
     }
 
@@ -444,6 +497,7 @@ export async function apiHandler(req, res, next) {
       const salt = await bcrypt.genSalt(10);
       const newHash = await bcrypt.hash(newPassword, salt);
       await updatePasswordByEmail(userEmail, newHash);
+      await updateUserAccountStatus(userRow.id, { mustChangePassword: false });
 
       return sendJson(res, 200, { success: true, message: 'Password updated successfully' });
     }
@@ -467,6 +521,7 @@ export async function apiHandler(req, res, next) {
       const salt = await bcrypt.genSalt(10);
       const newHash = await bcrypt.hash(newPassword, salt);
       await updatePasswordByEmail(email, newHash);
+      await updateUserAccountStatus(userRow.id, { mustChangePassword: false });
 
       return sendJson(res, 200, { success: true, message: 'Password reset successfully' });
     }
@@ -483,19 +538,117 @@ export async function apiHandler(req, res, next) {
     let decoded;
     try {
       decoded = jwt.verify(token, JWT_SECRET);
-    } catch (err) {
+    } catch (_err) {
       return sendJson(res, 401, { error: 'Unauthorized: Invalid or expired authentication token' });
     }
 
-    req.user = decoded;
-    if (!req.user.isAdmin && req.user.email) {
-      try {
-        const emp = await getEmployeeByEmailWithPassword(req.user.email);
-        if (emp && (emp.is_admin || (emp.role || '').toLowerCase() === 'admin')) {
-          req.user.isAdmin = true;
-          req.user.role = emp.role || 'Admin';
+    const userId = String(decoded.sub || decoded.id);
+    const [accountStatus, rbac] = await Promise.all([
+      getUserAccountStatus(userId),
+      getUserRolesAndPermissions(userId)
+    ]);
+
+    if (!accountStatus.isActive) {
+      return sendJson(res, 403, {
+        error: 'Account deactivated. Please contact an administrator.',
+        code: 'ACCOUNT_DEACTIVATED'
+      });
+    }
+
+    const isAdmin = Boolean(
+      decoded.isAdmin ||
+      (decoded.role || '').toLowerCase() === 'admin' ||
+      rbac.roles.some(r => r.toLowerCase() === 'admin') ||
+      rbac.permissions.includes('admin.manage')
+    );
+
+    req.user = {
+      ...decoded,
+      sub: userId,
+      id: userId,
+      email: decoded.email,
+      roles: rbac.roles,
+      permissions: rbac.permissions,
+      mustChangePassword: Boolean(accountStatus.mustChangePassword),
+      isAdmin
+    };
+
+    // -------------------------------------------------------------------------
+    // Guard 2: Forced Password Change Guard (PasswordChangeGuard)
+    // -------------------------------------------------------------------------
+    const allowedDuringPasswordChange = [
+      '/api/auth/change-password',
+      '/api/auth/logout',
+      '/api/auth/me'
+    ];
+    if (req.user.mustChangePassword && !allowedDuringPasswordChange.includes(pathname)) {
+      return sendJson(res, 403, {
+        error: 'Forbidden: Password change is required before accessing application resources',
+        code: 'PASSWORD_CHANGE_REQUIRED'
+      });
+    }
+
+    // Role & Permission guard helpers
+    const checkRole = async (allowedRoles = []) => {
+      if (req.user.isAdmin) return true;
+      const lowerAllowed = allowedRoles.map(r => r.toLowerCase());
+      const hasMatch = req.user.roles.some(r => lowerAllowed.includes(r.toLowerCase()));
+      if (!hasMatch) {
+        await recordSecurityAuditEvent({
+          kind: 'role',
+          actorId: req.user.id,
+          actorEmail: req.user.email,
+          route: pathname,
+          method,
+          requiredCheck: { requiredRoles: allowedRoles, userRoles: req.user.roles },
+          details: `Role denial: User lacks required role [${allowedRoles.join(', ')}]`
+        });
+        sendJson(res, 403, { error: 'Forbidden: Insufficient role permissions', code: 'ROLE_FORBIDDEN' });
+        return false;
+      }
+      return true;
+    };
+
+    const checkPermission = async (requiredPermissions = []) => {
+      if (req.user.isAdmin || req.user.permissions.includes('admin.manage')) return true;
+      const hasMatch = requiredPermissions.some(p => req.user.permissions.includes(p));
+      if (!hasMatch) {
+        await recordSecurityAuditEvent({
+          kind: 'permission',
+          actorId: req.user.id,
+          actorEmail: req.user.email,
+          route: pathname,
+          method,
+          requiredCheck: { requiredPermissions, userPermissions: req.user.permissions },
+          details: `Permission denial: User lacks required permission [${requiredPermissions.join(', ')}]`
+        });
+        sendJson(res, 403, { error: 'Forbidden: Insufficient permissions', code: 'PERMISSION_FORBIDDEN' });
+        return false;
+      }
+      return true;
+    };
+
+    req.checkRole = checkRole;
+    req.checkPermission = checkPermission;
+
+    // -------------------------------------------------------------------------
+    // Auth Session Endpoints
+    // -------------------------------------------------------------------------
+    if (pathname === '/api/auth/me' && method === 'GET') {
+      const emp = await getEmployeeByIdWithPassword(req.user.id);
+      return sendJson(res, 200, {
+        user: {
+          ...(emp ? toEmployeeDto(emp) : { id: req.user.id, email: req.user.email }),
+          roles: req.user.roles,
+          permissions: req.user.permissions,
+          mustChangePassword: req.user.mustChangePassword,
+          isAdmin: req.user.isAdmin
         }
-      } catch {}
+      });
+    }
+
+    if (pathname === '/api/auth/logout' && method === 'POST') {
+      return sendJson(res, 200, { success: true, message: 'Logged out successfully' });
     }
 
     // -------------------------------------------------------------------------
@@ -1792,6 +1945,112 @@ export async function apiHandler(req, res, next) {
         await deleteDocumentVaultEntry(id);
         return sendJson(res, 200, { success: true, id });
       }
+    }
+
+    // -------------------------------------------------------------------------
+    // RBAC System Endpoints: Roles, Permissions, User Assignments & Security Audit
+    // -------------------------------------------------------------------------
+
+    // Roles collection: GET /api/rbac/roles, POST /api/rbac/roles
+    if (pathname === '/api/rbac/roles') {
+      if (method === 'GET') {
+        if (!await checkPermission(['roles.view', 'roles.manage'])) return;
+        const roles = await getAllRoles();
+        return sendJson(res, 200, roles);
+      }
+      if (method === 'POST') {
+        if (!await checkPermission(['roles.manage'])) return;
+        const body = await parseJsonBody(req);
+        if (!body.name || !body.name.trim()) {
+          return sendJson(res, 400, { error: 'Role name is required' });
+        }
+        const created = await createRole({
+          name: body.name.trim(),
+          description: body.description || '',
+          isSystem: false
+        });
+        return sendJson(res, 201, created);
+      }
+    }
+
+    // Role permissions update: PUT /api/rbac/roles/:id/permissions
+    const rolePermMatch = pathname.match(/^\/api\/rbac\/roles\/([^/]+)\/permissions$/);
+    if (rolePermMatch && method === 'PUT') {
+      if (!await checkPermission(['roles.manage'])) return;
+      const roleId = decodeURIComponent(rolePermMatch[1]);
+      const body = await parseJsonBody(req);
+      const permissionIds = Array.isArray(body.permissionIds) ? body.permissionIds : [];
+      const updated = await updateRolePermissions(roleId, permissionIds);
+      return sendJson(res, 200, updated);
+    }
+
+    // Single Role: GET, PUT, DELETE /api/rbac/roles/:id
+    const singleRoleMatch = pathname.match(/^\/api\/rbac\/roles\/([^/]+)$/);
+    if (singleRoleMatch) {
+      const roleId = decodeURIComponent(singleRoleMatch[1]);
+      if (method === 'GET') {
+        if (!await checkPermission(['roles.view', 'roles.manage'])) return;
+        const role = await getRoleById(roleId);
+        if (!role) return sendJson(res, 404, { error: 'Role not found' });
+        return sendJson(res, 200, role);
+      }
+      if (method === 'PUT') {
+        if (!await checkPermission(['roles.manage'])) return;
+        const body = await parseJsonBody(req);
+        const updated = await updateRole(roleId, body);
+        return sendJson(res, 200, updated);
+      }
+      if (method === 'DELETE') {
+        if (!await checkPermission(['roles.manage'])) return;
+        const delRes = await deleteRole(roleId);
+        if (!delRes.success) {
+          return sendJson(res, 400, { error: delRes.error || 'Cannot delete role' });
+        }
+        return sendJson(res, 200, { success: true, id: roleId });
+      }
+    }
+
+    // Permissions collection: GET /api/rbac/permissions
+    if (pathname === '/api/rbac/permissions' && method === 'GET') {
+      if (!await checkPermission(['roles.view', 'roles.manage'])) return;
+      const permissions = await getAllPermissions();
+      return sendJson(res, 200, permissions);
+    }
+
+    // RBAC Users collection: GET /api/rbac/users
+    if (pathname === '/api/rbac/users' && method === 'GET') {
+      if (!await checkPermission(['users.view', 'users.manage'])) return;
+      const users = await getAllUsersWithRbac();
+      return sendJson(res, 200, users);
+    }
+
+    // User Role Assignments: PUT /api/rbac/users/:id/roles
+    const userRolesMatch = pathname.match(/^\/api\/rbac\/users\/([^/]+)\/roles$/);
+    if (userRolesMatch && method === 'PUT') {
+      if (!await checkPermission(['users.manage'])) return;
+      const targetUserId = decodeURIComponent(userRolesMatch[1]);
+      const body = await parseJsonBody(req);
+      const roleIds = Array.isArray(body.roleIds) ? body.roleIds : [];
+      const result = await assignUserRoles(targetUserId, roleIds);
+      return sendJson(res, 200, result);
+    }
+
+    // User Account Status: PUT /api/rbac/users/:id/status
+    const userStatusMatch = pathname.match(/^\/api\/rbac\/users\/([^/]+)\/status$/);
+    if (userStatusMatch && method === 'PUT') {
+      if (!await checkPermission(['users.manage'])) return;
+      const targetUserId = decodeURIComponent(userStatusMatch[1]);
+      const body = await parseJsonBody(req);
+      const result = await updateUserAccountStatus(targetUserId, body);
+      return sendJson(res, 200, result);
+    }
+
+    // Security Audit Events: GET /api/rbac/audit-events
+    if (pathname === '/api/rbac/audit-events' && method === 'GET') {
+      if (!await checkPermission(['audit.read', 'admin.manage'])) return;
+      const limit = parseInt(url.searchParams.get('limit') || '100', 10);
+      const events = await getSecurityAuditEvents(limit);
+      return sendJson(res, 200, events);
     }
 
     // Endpoint not found

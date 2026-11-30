@@ -150,9 +150,8 @@ const FinanceSupplierPOs = ({
                     <React.Fragment key={spo.id}>
                       <tr
                         onClick={() => toggleExpand(spo.id)}
-                        className={`cursor-pointer transition ${
-                          isExpanded ? 'bg-indigo-50/40' : 'hover:bg-gray-50/80'
-                        }`}
+                        className={`cursor-pointer transition ${isExpanded ? 'bg-indigo-50/40' : 'hover:bg-gray-50/80'
+                          }`}
                       >
                         <td className="py-3.5 px-4 font-mono">
                           <div className="flex items-center gap-2">

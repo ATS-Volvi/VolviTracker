@@ -2,6 +2,8 @@ import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import Sidebar from './components/Sidebar';
+import RouteGuard from './components/auth/RouteGuard';
+import { defaultRouteFor } from './utils/permissions';
 
 // Resilient dynamic import helper to recover from dev server restarts or stale bundle hashes
 const lazyWithRetry = (componentImport) =>
@@ -18,7 +20,7 @@ const lazyWithRetry = (componentImport) =>
         if (!hasReloaded) {
           window.sessionStorage.setItem('lazy_retry_reloaded', 'true');
           window.location.reload();
-          return new Promise(() => {});
+          return new Promise(() => { });
         }
       }
       throw error;
@@ -46,6 +48,7 @@ const CashFlowFinance = lazyWithRetry(() => import('./pages/finance/CashFlowFina
 const MasterData = lazyWithRetry(() => import('./pages/masterData/MasterData'));
 const TasksPage = lazyWithRetry(() => import('./pages/TasksPage'));
 const ProjectEditPage = lazyWithRetry(() => import('./pages/ProjectEditPage'));
+const ChangePasswordPage = lazyWithRetry(() => import('./pages/auth/ChangePasswordPage'));
 
 const PageLoadingFallback = () => (
   <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -63,61 +66,8 @@ const ScrollToTop = () => {
   return null;
 };
 
-const RequireAuth = ({ children }) => {
-  const { user, loading } = useAuth();
-  const location = useLocation();
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-      </div>
-    );
-  }
-
-  if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
-  return children;
-};
-
-const RequireAdmin = ({ children }) => {
-  const { user, isAdmin, loading } = useAuth();
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-      </div>
-    );
-  }
-
-  if (!isAdmin) {
-    return <Navigate to={user ? `/employee/${user.id}` : '/login'} replace />;
-  }
-
-  return children;
-};
-
-const RequireProjectAccess = ({ children }) => {
-  const { user, isAdmin, isProjectManager, canManageProjects, loading } = useAuth();
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-      </div>
-    );
-  }
-
-  const hasAccess = Boolean(isAdmin || isProjectManager || canManageProjects);
-  if (!hasAccess) {
-    return <Navigate to={user ? `/employee/${user.id}` : '/login'} replace />;
-  }
-
-  return children;
-};
-
 const App = () => {
-  const { user, isAdmin, isProjectManager, canManageProjects, loading } = useAuth();
+  const { user, primaryRole, loading } = useAuth();
 
   useEffect(() => {
     window.sessionStorage.removeItem('lazy_retry_reloaded');
@@ -135,7 +85,7 @@ const App = () => {
       const next = !prev;
       try {
         localStorage.setItem('volvitech_sidebar_collapsed', String(next));
-      } catch {}
+      } catch { }
       return next;
     });
   };
@@ -148,10 +98,7 @@ const App = () => {
     );
   }
 
-  const hasProjectAccess = Boolean(isAdmin || isProjectManager || canManageProjects);
-  const defaultHome = user
-    ? (hasProjectAccess ? '/projects' : `/employee/${user.id}`)
-    : '/login';
+  const defaultHome = user ? defaultRouteFor(primaryRole) : '/login';
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
@@ -162,54 +109,53 @@ const App = () => {
           <Suspense fallback={<PageLoadingFallback />}>
             <Routes>
               <Route path="/login" element={user ? <Navigate to={defaultHome} replace /> : <Login />} />
+              <Route path="/change-password" element={<ChangePasswordPage />} />
               <Route
                 path="/projects"
                 element={
-                  <RequireAuth>
-                    <RequireProjectAccess>
-                      <Dashboard />
-                    </RequireProjectAccess>
-                  </RequireAuth>
+                  <RouteGuard>
+                    <Dashboard />
+                  </RouteGuard>
                 }
               />
               <Route
                 path="/projects/new"
                 element={
-                  <RequireAuth>
+                  <RouteGuard>
                     <ProjectEditPage />
-                  </RequireAuth>
+                  </RouteGuard>
                 }
               />
               <Route
                 path="/projects/:id/edit"
                 element={
-                  <RequireAuth>
+                  <RouteGuard>
                     <ProjectEditPage />
-                  </RequireAuth>
+                  </RouteGuard>
                 }
               />
               <Route
                 path="/projects/:id"
                 element={
-                  <RequireAuth>
+                  <RouteGuard>
                     <ProjectEditPage />
-                  </RequireAuth>
+                  </RouteGuard>
                 }
               />
               <Route
                 path="/tasks"
                 element={
-                  <RequireAuth>
+                  <RouteGuard>
                     <TasksPage />
-                  </RequireAuth>
+                  </RouteGuard>
                 }
               />
               <Route
                 path="/projects/:projectId/tasks"
                 element={
-                  <RequireAuth>
+                  <RouteGuard>
                     <TasksPage />
-                  </RequireAuth>
+                  </RouteGuard>
                 }
               />
               <Route
@@ -222,15 +168,15 @@ const App = () => {
               />
               <Route
                 path="/master-data/clients"
-                element={<RequireAuth><MasterData fixedSegment="CLIENTS" /></RequireAuth>}
+                element={<RouteGuard><MasterData fixedSegment="CLIENTS" /></RouteGuard>}
               />
               <Route
                 path="/master-data/suppliers"
-                element={<RequireAuth><MasterData fixedSegment="SUPPLIERS" /></RequireAuth>}
+                element={<RouteGuard><MasterData fixedSegment="SUPPLIERS" /></RouteGuard>}
               />
               <Route
                 path="/master-data/user-management"
-                element={<RequireAuth><MasterData fixedSegment="EMPLOYEES" /></RequireAuth>}
+                element={<RouteGuard><MasterData fixedSegment="EMPLOYEES" /></RouteGuard>}
               />
               <Route
                 path="/master-data/users"
@@ -241,113 +187,129 @@ const App = () => {
                 element={<Navigate to="/master-data/user-management" replace />}
               />
               <Route
+                path="/master-data/roles"
+                element={<RouteGuard><MasterData fixedSegment="ROLES" /></RouteGuard>}
+              />
+              <Route
+                path="/admin/roles"
+                element={<Navigate to="/master-data/roles" replace />}
+              />
+              <Route
+                path="/admin/users"
+                element={<Navigate to="/master-data/user-management" replace />}
+              />
+              <Route
+                path="/admin"
+                element={<Navigate to="/master-data/roles" replace />}
+              />
+              <Route
                 path="/master-data/:companyId"
-                element={<RequireAuth><MasterData /></RequireAuth>}
+                element={<RouteGuard><MasterData /></RouteGuard>}
               />
               <Route
                 path="/sales"
-                element={<RequireAuth><RequireAdmin><Navigate to="/sales/client-pos" replace /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><Navigate to="/sales/client-pos" replace /></RouteGuard>}
               />
               <Route
                 path="/sales/client-pos"
-                element={<RequireAuth><RequireAdmin><ClientSideFinance fixedTab="POS" /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><ClientSideFinance fixedTab="POS" /></RouteGuard>}
               />
               <Route
                 path="/purchases"
-                element={<RequireAuth><RequireAdmin><Navigate to="/finance/supplier" replace /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><Navigate to="/finance/supplier" replace /></RouteGuard>}
               />
               <Route
                 path="/purchases/supplier-pos"
-                element={<RequireAuth><RequireAdmin><Navigate to="/finance/supplier" replace /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><Navigate to="/finance/supplier" replace /></RouteGuard>}
               />
               <Route
                 path="/finance/client"
-                element={<RequireAuth><RequireAdmin><ClientSideFinance fixedTab="POS" /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><ClientSideFinance fixedTab="POS" /></RouteGuard>}
               />
               <Route
                 path="/finance/client-pos"
-                element={<RequireAuth><RequireAdmin><ClientSideFinance fixedTab="POS" /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><ClientSideFinance fixedTab="POS" /></RouteGuard>}
               />
               {/* 1. Client Invoices */}
               <Route
                 path="/finance/client-invoices"
-                element={<RequireAuth><RequireAdmin><ClientInvoicesPage /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><ClientInvoicesPage /></RouteGuard>}
               />
               <Route
                 path="/finance/invoices"
-                element={<RequireAuth><RequireAdmin><ClientInvoicesPage /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><ClientInvoicesPage /></RouteGuard>}
               />
 
               {/* 2. Receipts */}
               <Route
                 path="/finance/receipts"
-                element={<RequireAuth><RequireAdmin><ReceiptsPage /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><ReceiptsPage /></RouteGuard>}
               />
 
               {/* 3. AR Ageing */}
               <Route
                 path="/finance/ar-ageing"
-                element={<RequireAuth><RequireAdmin><ArAgeingPage /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><ArAgeingPage /></RouteGuard>}
               />
 
               {/* 4. Client Statements */}
               <Route
                 path="/finance/client-statements"
-                element={<RequireAuth><RequireAdmin><ClientStatementsPage /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><ClientStatementsPage /></RouteGuard>}
               />
 
               {/* Supplier Side Overview & Procurement POs */}
               <Route
                 path="/finance/supplier"
-                element={<RequireAuth><RequireAdmin><SupplierSideFinance /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><SupplierSideFinance /></RouteGuard>}
               />
               <Route
                 path="/finance/supplier-pos"
-                element={<RequireAuth><RequireAdmin><SupplierSideFinance /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><SupplierSideFinance /></RouteGuard>}
               />
 
               {/* 5. Supplier Invoices (Vendor Bills) */}
               <Route
                 path="/finance/supplier-invoices"
-                element={<RequireAuth><RequireAdmin><SupplierInvoicesPage /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><SupplierInvoicesPage /></RouteGuard>}
               />
 
               {/* 6. Payments (Vendor Disbursements) */}
               <Route
                 path="/finance/payments"
-                element={<RequireAuth><RequireAdmin><SupplierPaymentsPage /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><SupplierPaymentsPage /></RouteGuard>}
               />
 
               {/* 7. AP Ageing */}
               <Route
                 path="/finance/ap-ageing"
-                element={<RequireAuth><RequireAdmin><ApAgeingPage /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><ApAgeingPage /></RouteGuard>}
               />
 
               {/* 8. Supplier Statements */}
               <Route
                 path="/finance/supplier-statements"
-                element={<RequireAuth><RequireAdmin><SupplierStatementsPage /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><SupplierStatementsPage /></RouteGuard>}
               />
               <Route
                 path="/finance/cash-book"
-                element={<RequireAuth><RequireAdmin><CashBookFinance /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><CashBookFinance /></RouteGuard>}
               />
               <Route
                 path="/finance/tax"
-                element={<RequireAuth><RequireAdmin><TaxFinance /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><TaxFinance /></RouteGuard>}
               />
               <Route
                 path="/finance/cash-flow"
-                element={<RequireAuth><RequireAdmin><CashFlowFinance /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><CashFlowFinance /></RouteGuard>}
               />
               <Route
                 path="/finance"
-                element={<RequireAuth><RequireAdmin><Finance /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><Finance /></RouteGuard>}
               />
               <Route
                 path="/finance/*"
-                element={<RequireAuth><RequireAdmin><Finance /></RequireAdmin></RequireAuth>}
+                element={<RouteGuard><Finance /></RouteGuard>}
               />
               <Route
                 path="/docs"
@@ -355,7 +317,7 @@ const App = () => {
               />
               <Route
                 path="/employee/:id"
-                element={<RequireAuth><Employee /></RequireAuth>}
+                element={<RouteGuard><Employee /></RouteGuard>}
               />
               <Route path="/" element={<Navigate to={defaultHome} replace />} />
               <Route path="*" element={<Navigate to={defaultHome} replace />} />

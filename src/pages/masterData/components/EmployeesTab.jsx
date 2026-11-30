@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useData } from '../../../context/DataContext';
 import { useAuth } from '../../../context/AuthContext';
@@ -6,15 +6,22 @@ import { useToast } from '../../../context/ToastContext';
 import { Avatar } from '../../../components/widgets/Avatar';
 import CreateUserModal from '../../../components/employees/CreateUserModal';
 import EditEmployeeModal from '../../../components/employees/EditEmployeeModal';
+import {
+  apiGetRbacUsers,
+  apiGetRbacRoles,
+  apiAssignUserRoles,
+  apiUpdateUserStatus
+} from '../../../services/api';
 
 export default function EmployeesTab({
-  clientCount,
-  supplierCount,
-  handleSelectSegment
+  clientCount: _clientCount,
+  supplierCount: _supplierCount,
+  handleSelectSegment: _handleSelectSegment
 }) {
   const { employees = [], updateEmployee, removeEmployee } = useData();
   const empList = Array.isArray(employees) ? employees : [];
-  const { isAdmin, user } = useAuth();
+  const { isAdmin, user, permissions = [] } = useAuth();
+  const canManageUsers = Boolean(isAdmin || permissions.includes('users.manage') || permissions.includes('admin.manage'));
   const { addToast } = useToast();
   const navigate = useNavigate();
 
@@ -23,6 +30,34 @@ export default function EmployeesTab({
   const [viewMode, setViewMode] = useState('list'); // 'list' | 'grid'
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 12;
+
+  // RBAC State
+  const [rbacUsersMap, setRbacUsersMap] = useState({});
+  const [allRoles, setAllRoles] = useState([]);
+  const [roleModalUser, setRoleModalUser] = useState(null);
+  const [selectedRoleIds, setSelectedRoleIds] = useState([]);
+  const [isSavingRoles, setIsSavingRoles] = useState(false);
+
+  const loadRbacUsers = async () => {
+    try {
+      const [uList, rList] = await Promise.all([
+        apiGetRbacUsers().catch(() => []),
+        apiGetRbacRoles().catch(() => [])
+      ]);
+      const map = {};
+      (uList || []).forEach(u => {
+        map[String(u.id)] = u;
+      });
+      setRbacUsersMap(map);
+      setAllRoles(rList || []);
+    } catch (err) {
+      console.error('Failed to load RBAC users info:', err);
+    }
+  };
+
+  useEffect(() => {
+    loadRbacUsers();
+  }, []);
 
   // Modals state
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -319,19 +354,25 @@ export default function EmployeesTab({
               <thead className="bg-gray-50/80 border-b border-gray-100 text-gray-400 font-bold uppercase text-[10px]">
                 <tr>
                   <th className="py-3 px-4">User / Member</th>
-                  <th className="py-3 px-4">Role & Designation</th>
+                  <th className="py-3 px-4">Roles & Access</th>
+                  <th className="py-3 px-4">Account Status</th>
                   <th className="py-3 px-4">Classification & Organization</th>
-                  <th className="py-3 px-4">User ID & Access</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 font-medium">
                 {paginatedList.map((e) => {
-                  const isUserAdmin = e.isAdmin === true || (e.role || '').toLowerCase() === 'admin';
                   const isSelf = user && (String(user.id) === String(e.id) || (user.email && e.email && user.email.toLowerCase() === e.email.toLowerCase()));
                   const userType = e.userType || 'internal';
                   const extType = e.externalType || 'client';
                   const org = e.organization || (userType === 'internal' ? 'Volvitech' : '');
+
+                  const rbacData = rbacUsersMap[String(e.id)] || {};
+                  const isAccActive = rbacData.isActive !== false;
+                  const isPassResetReq = Boolean(rbacData.mustChangePassword);
+                  const assignedRoles = rbacData.roles && rbacData.roles.length > 0
+                    ? rbacData.roles
+                    : [{ name: e.role || 'Member' }];
 
                   return (
                     <tr
@@ -359,15 +400,45 @@ export default function EmployeesTab({
                         </div>
                       </td>
 
-                      {/* Role & Designation */}
+                      {/* Roles & Access */}
                       <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-semibold text-gray-800">
-                            {e.role || 'Member'}
-                          </span>
-                          {isUserAdmin && (
-                            <span className="inline-flex items-center gap-0.5 text-[9px] font-bold bg-purple-50 text-purple-700 px-1.5 py-0.5 rounded-full border border-purple-200">
-                              Admin
+                        <div className="flex items-center gap-1 flex-wrap max-w-xs">
+                          {assignedRoles.map((r, rIdx) => (
+                            <span
+                              key={r.id || rIdx}
+                              className={`inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                                (r.name || '').toLowerCase() === 'admin'
+                                  ? 'bg-purple-50 text-purple-700 border-purple-200'
+                                  : (r.name || '').toLowerCase().includes('finance')
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : (r.name || '').toLowerCase().includes('project')
+                                      ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                      : 'bg-gray-100 text-gray-700 border-gray-200'
+                              }`}
+                            >
+                              {r.name || e.role || 'Member'}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+
+                      {/* Account Status */}
+                      <td className="py-3.5 px-4">
+                        <div className="flex flex-col gap-1 items-start">
+                          {!isAccActive ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                              <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                              Deactivated
+                            </span>
+                          ) : isPassResetReq ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                              Password Reset Req.
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                              Active
                             </span>
                           )}
                         </div>
@@ -393,14 +464,6 @@ export default function EmployeesTab({
                         )}
                       </td>
 
-                      {/* User ID & Access */}
-                      <td className="py-3.5 px-4 font-mono text-[11px] text-gray-500">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-gray-400">ID:</span>
-                          <span className="text-gray-700 font-semibold">{String(e.id).slice(0, 10)}</span>
-                        </div>
-                      </td>
-
                       {/* Actions */}
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1" onClick={(evt) => evt.stopPropagation()}>
@@ -412,6 +475,63 @@ export default function EmployeesTab({
                           >
                             <span className="material-symbols-outlined text-[17px]">visibility</span>
                           </button>
+
+                          {canManageUsers && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setRoleModalUser(e);
+                                  const currentRoles = (rbacData.roles || []).map(r => r.id);
+                                  setSelectedRoleIds(currentRoles);
+                                }}
+                                className="p-1.5 text-gray-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition"
+                                title="Assign Roles"
+                              >
+                                <span className="material-symbols-outlined text-[17px]">badge</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await apiUpdateUserStatus(e.id, { mustChangePassword: true });
+                                    addToast(`Password reset required for ${e.fullName}`, 'info');
+                                    loadRbacUsers();
+                                  } catch (err) {
+                                    addToast('Failed to require password change: ' + err.message, 'error');
+                                  }
+                                }}
+                                className="p-1.5 text-gray-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition"
+                                title="Force Password Change"
+                              >
+                                <span className="material-symbols-outlined text-[17px]">lock_reset</span>
+                              </button>
+
+                              {!isSelf && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    try {
+                                      await apiUpdateUserStatus(e.id, { isActive: !isAccActive });
+                                      addToast(`User ${!isAccActive ? 'activated' : 'deactivated'}`, 'success');
+                                      loadRbacUsers();
+                                    } catch (err) {
+                                      addToast('Failed to update status: ' + err.message, 'error');
+                                    }
+                                  }}
+                                  className={`p-1.5 rounded-lg transition ${
+                                    isAccActive ? 'text-gray-400 hover:text-rose-600 hover:bg-rose-50' : 'text-emerald-600 hover:bg-emerald-50'
+                                  }`}
+                                  title={isAccActive ? 'Deactivate Account' : 'Activate Account'}
+                                >
+                                  <span className="material-symbols-outlined text-[17px]">
+                                    {isAccActive ? 'block' : 'check_circle'}
+                                  </span>
+                                </button>
+                              )}
+                            </>
+                          )}
 
                           {isAdmin && (
                             <button
@@ -644,6 +764,95 @@ export default function EmployeesTab({
                 ) : (
                   <span>Yes, Delete Account</span>
                 )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Manage User Roles Modal */}
+      {roleModalUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-xl border border-gray-100 max-w-md w-full p-6 text-left">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold">
+                  <span className="material-symbols-outlined text-[20px]">badge</span>
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-gray-900">Manage Roles</h4>
+                  <p className="text-[11px] text-gray-500">{roleModalUser.fullName} ({roleModalUser.email})</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRoleModalUser(null)}
+                className="text-gray-400 hover:text-gray-600 material-symbols-outlined text-[18px]"
+              >
+                close
+              </button>
+            </div>
+
+            <div className="space-y-2 max-h-60 overflow-y-auto py-1 pr-1">
+              {allRoles.map(r => {
+                const checked = selectedRoleIds.includes(r.id);
+                return (
+                  <label
+                    key={r.id}
+                    className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition ${
+                      checked ? 'bg-purple-50/50 border-purple-200 text-purple-900 font-semibold' : 'border-gray-100 hover:bg-gray-50 text-gray-700'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => {
+                          setSelectedRoleIds(prev =>
+                            prev.includes(r.id) ? prev.filter(id => id !== r.id) : [...prev, r.id]
+                          );
+                        }}
+                        className="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 border-gray-300 cursor-pointer"
+                      />
+                      <span>{r.name}</span>
+                    </div>
+                    {r.isSystem ? (
+                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600">SYSTEM</span>
+                    ) : (
+                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-purple-100 text-purple-700">CUSTOM</span>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 mt-5 pt-3 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => setRoleModalUser(null)}
+                className="px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-xl"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSavingRoles}
+                onClick={async () => {
+                  setIsSavingRoles(true);
+                  try {
+                    await apiAssignUserRoles(roleModalUser.id, selectedRoleIds);
+                    addToast(`Updated roles for ${roleModalUser.fullName}`, 'success');
+                    setRoleModalUser(null);
+                    loadRbacUsers();
+                  } catch (err) {
+                    addToast('Failed to assign roles: ' + err.message, 'error');
+                  } finally {
+                    setIsSavingRoles(false);
+                  }
+                }}
+                className="px-4 py-2 text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white rounded-xl shadow-xs transition disabled:opacity-50 cursor-pointer"
+              >
+                {isSavingRoles ? 'Saving...' : 'Save Role Assignments'}
               </button>
             </div>
           </div>

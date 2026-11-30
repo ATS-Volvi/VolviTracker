@@ -301,3 +301,70 @@ export async function apiDeleteDoc(id) {
     return null;
   }
 }
+
+// -----------------------------------------------------------------------------
+// RBAC & Auth Session
+// -----------------------------------------------------------------------------
+export async function apiGetMe() {
+  return await request('/auth/me', { method: 'GET' });
+}
+
+export async function apiGetRbacRoles() {
+  return await request('/rbac/roles', { method: 'GET' });
+}
+
+export async function apiCreateRbacRole(role) {
+  return await request('/rbac/roles', {
+    method: 'POST',
+    body: JSON.stringify(role)
+  });
+}
+
+export async function apiUpdateRbacRole(id, updates) {
+  return await request(`/rbac/roles/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(updates)
+  });
+}
+
+export async function apiDeleteRbacRole(id) {
+  return await request(`/rbac/roles/${encodeURIComponent(id)}`, {
+    method: 'DELETE'
+  });
+}
+
+export async function apiGetRbacPermissions() {
+  return await request('/rbac/permissions', { method: 'GET' });
+}
+
+export async function apiUpdateRolePermissions(roleId, permissionIds) {
+  return await request(`/rbac/roles/${encodeURIComponent(roleId)}/permissions`, {
+    method: 'PUT',
+    body: JSON.stringify({ permissionIds })
+  });
+}
+
+export async function apiGetRbacUsers() {
+  return await request('/rbac/users', { method: 'GET' });
+}
+
+export async function apiAssignUserRoles(userId, roleIds) {
+  return await request(`/rbac/users/${encodeURIComponent(userId)}/roles`, {
+    method: 'PUT',
+    body: JSON.stringify({ roleIds })
+  });
+}
+
+export async function apiUpdateUserStatus(userId, status) {
+  return await request(`/rbac/users/${encodeURIComponent(userId)}/status`, {
+    method: 'PUT',
+    body: JSON.stringify(status)
+  });
+}
+
+export async function apiGetSecurityAuditEvents(limit = 100) {
+  return await request(`/rbac/audit-events?limit=${encodeURIComponent(limit)}`, {
+    method: 'GET'
+  });
+}
+

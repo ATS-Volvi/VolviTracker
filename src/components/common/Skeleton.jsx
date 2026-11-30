@@ -201,4 +201,120 @@ export function DetailDrawerSkeleton({ className = '' }) {
   );
 }
 
+/**
+ * Roles & Permissions Matrix Skeleton
+ * Matches the exact 4 KPI cards and permission matrix grid table of RolesMatrixTab
+ */
+export function RolesMatrixSkeleton({ className = '' }) {
+  return (
+    <div className={`space-y-5 ${className}`}>
+      {/* 4 KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="bg-white p-4 rounded-2xl border border-gray-100 shadow-xs flex items-center gap-3.5">
+            <Skeleton className="w-11 h-11 rounded-xl shrink-0" />
+            <div className="flex-1 space-y-1.5">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-6 w-14" />
+              <Skeleton className="h-2.5 w-32" />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Main Matrix Card Skeleton */}
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-xs overflow-hidden">
+        {/* Header */}
+        <div className="p-4 sm:p-5 border-b border-gray-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-gray-50/50">
+          <div className="space-y-1.5">
+            <Skeleton className="h-5 w-56" />
+            <Skeleton className="h-3 w-80" />
+          </div>
+          <Skeleton className="h-9 w-36 rounded-xl" />
+        </div>
+
+        {/* Table Matrix */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="bg-gray-100/70 border-b border-gray-200">
+                <th className="py-3 px-4 min-w-[260px]">
+                  <Skeleton className="h-3.5 w-36" />
+                </th>
+                {Array.from({ length: 5 }).map((_, rIdx) => (
+                  <th key={rIdx} className="py-3 px-4 text-center min-w-[140px]">
+                    <div className="flex flex-col items-center gap-1.5">
+                      <Skeleton className="h-3.5 w-24" />
+                      <Skeleton className="h-3 w-14 rounded-full" />
+                    </div>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {/* Module Group 1 */}
+              <tr className="bg-gray-50/70">
+                <td colSpan={6} className="py-2.5 px-4">
+                  <div className="flex items-center gap-2">
+                    <Skeleton className="h-3.5 w-4 rounded-sm" />
+                    <Skeleton className="h-3.5 w-32" />
+                    <Skeleton className="h-3 w-20" />
+                  </div>
+                </td>
+              </tr>
+              {Array.from({ length: 4 }).map((_, rowIdx) => (
+                <tr key={`m1-${rowIdx}`}>
+                  <td className="py-3 px-4 border-r border-gray-100">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <Skeleton className="w-1.5 h-1.5 rounded-full" />
+                        <Skeleton className="h-3.5 w-36" />
+                      </div>
+                      <Skeleton className="h-2.5 w-48 ml-3.5" />
+                    </div>
+                  </td>
+                  {Array.from({ length: 5 }).map((_, cIdx) => (
+                    <td key={cIdx} className="py-3 px-4 text-center">
+                      <Skeleton className="h-5 w-9 rounded-full mx-auto" />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+
+              {/* Module Group 2 */}
+              <tr className="bg-gray-50/70">
+                <td colSpan={6} className="py-2.5 px-4">
+                  <div className="flex items-center gap-2">
+                    <Skeleton className="h-3.5 w-4 rounded-sm" />
+                    <Skeleton className="h-3.5 w-28" />
+                    <Skeleton className="h-3 w-16" />
+                  </div>
+                </td>
+              </tr>
+              {Array.from({ length: 3 }).map((_, rowIdx) => (
+                <tr key={`m2-${rowIdx}`}>
+                  <td className="py-3 px-4 border-r border-gray-100">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <Skeleton className="w-1.5 h-1.5 rounded-full" />
+                        <Skeleton className="h-3.5 w-40" />
+                      </div>
+                      <Skeleton className="h-2.5 w-52 ml-3.5" />
+                    </div>
+                  </td>
+                  {Array.from({ length: 5 }).map((_, cIdx) => (
+                    <td key={cIdx} className="py-3 px-4 text-center">
+                      <Skeleton className="h-5 w-9 rounded-full mx-auto" />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default Skeleton;

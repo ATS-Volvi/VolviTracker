@@ -8,6 +8,7 @@ export default function MasterDataHeader({
 }) {
   const isEmployees = activeSegment === 'EMPLOYEES';
   const isSuppliers = activeSegment === 'SUPPLIERS';
+  const isRoles = activeSegment === 'ROLES';
 
   return (
     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-gray-200/80 pb-5">
@@ -16,9 +17,17 @@ export default function MasterDataHeader({
           <span>Governance & Master Data</span>
           <span className="material-symbols-outlined text-[14px]">chevron_right</span>
           <span className={`font-bold ${
-            isEmployees ? 'text-purple-600' : isSuppliers ? 'text-emerald-600' : 'text-blue-600'
+            isRoles
+              ? 'text-amber-600'
+              : isEmployees
+              ? 'text-purple-600'
+              : isSuppliers
+              ? 'text-emerald-600'
+              : 'text-blue-600'
           }`}>
-            {isEmployees
+            {isRoles
+              ? 'Roles & Permissions'
+              : isEmployees
               ? 'User Management'
               : isSuppliers
               ? 'Suppliers'
@@ -27,20 +36,26 @@ export default function MasterDataHeader({
         </div>
         <div className="flex items-center gap-3">
           <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 font-display tracking-tight">
-            {isEmployees
+            {isRoles
+              ? 'Roles & Permissions'
+              : isEmployees
               ? 'User Management'
               : isSuppliers
               ? 'Suppliers Directory'
               : 'Clients Directory'}
           </h1>
           <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider ${
-            isEmployees
+            isRoles
+              ? 'bg-amber-100 text-amber-800'
+              : isEmployees
               ? 'bg-purple-100 text-purple-800'
               : isSuppliers
               ? 'bg-emerald-100 text-emerald-800'
               : 'bg-blue-100 text-blue-800'
           }`}>
-            {isEmployees
+            {isRoles
+              ? 'RBAC Security Matrix'
+              : isEmployees
               ? 'Access Control'
               : isSuppliers
               ? 'Vendor Registry'
@@ -48,7 +63,9 @@ export default function MasterDataHeader({
           </span>
         </div>
         <p className="text-xs text-gray-500 mt-1 max-w-3xl">
-          {isEmployees
+          {isRoles
+            ? 'Centralized role-based access control, system & custom role definitions, and dynamic module permission policies.'
+            : isEmployees
             ? 'Centralized master governance for internal staff, client contacts, and supplier users with role-based access control.'
             : isSuppliers
             ? 'Centralized master governance for vendor accounts, settlement terms, tax profiles, and compliance dossiers.'
@@ -58,15 +75,17 @@ export default function MasterDataHeader({
 
       {/* Global Quick Action Buttons */}
       <div className="flex items-center gap-2 flex-wrap">
-        <button
-          type="button"
-          onClick={exportRegistry}
-          className="px-3.5 py-2 text-xs font-semibold bg-white border border-gray-200 hover:bg-gray-50 text-gray-800 rounded-xl transition shadow-xs flex items-center gap-1.5 active:scale-95 cursor-pointer"
-          title="Download Excel spreadsheet master data export (.xlsx)"
-        >
-          <span className="material-symbols-outlined text-[16px] text-emerald-600">download</span>
-          <span>Export Registry</span>
-        </button>
+        {!isRoles && (
+          <button
+            type="button"
+            onClick={exportRegistry}
+            className="px-3.5 py-2 text-xs font-semibold bg-white border border-gray-200 hover:bg-gray-50 text-gray-800 rounded-xl transition shadow-xs flex items-center gap-1.5 active:scale-95 cursor-pointer"
+            title="Download Excel spreadsheet master data export (.xlsx)"
+          >
+            <span className="material-symbols-outlined text-[16px] text-emerald-600">download</span>
+            <span>Export Registry</span>
+          </button>
+        )}
 
         {isSuppliers && (
           <button
@@ -79,7 +98,7 @@ export default function MasterDataHeader({
           </button>
         )}
 
-        {!isEmployees && !isSuppliers && (
+        {!isEmployees && !isSuppliers && !isRoles && (
           <button
             type="button"
             onClick={onOpenAddClient}

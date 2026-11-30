@@ -70,6 +70,19 @@ export default function MasterDataTabs({
           </span>
         )}
       </button>
+
+      <button
+        type="button"
+        onClick={() => handleSelectSegment('ROLES')}
+        className={`px-4 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+          activeSegment === 'ROLES'
+            ? 'bg-white text-amber-600 shadow-xs'
+            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100/60'
+        }`}
+      >
+        <span className="material-symbols-outlined text-[16px]">shield_person</span>
+        <span>Roles & Permissions</span>
+      </button>
     </div>
   );
 }

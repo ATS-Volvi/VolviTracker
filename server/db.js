@@ -1272,6 +1272,205 @@ export async function initDb() {
         WHERE invoice_number != '' AND invoice_number IS NOT NULL
         ON CONFLICT (id) DO NOTHING;
       `;
+
+      // -----------------------------------------------------------------------
+      // 25. Dynamic RBAC Schema: modules, roles, permissions, role_permissions,
+      //     user_role_assignments, user_account_status, security_audit_events
+      // -----------------------------------------------------------------------
+      await sql`
+        CREATE TABLE IF NOT EXISTS modules (
+          id VARCHAR(100) PRIMARY KEY,
+          name TEXT NOT NULL,
+          code VARCHAR(100) UNIQUE NOT NULL,
+          description TEXT DEFAULT '',
+          icon TEXT DEFAULT '',
+          order_index INT DEFAULT 0,
+          is_active BOOLEAN DEFAULT TRUE,
+          created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+      `;
+
+      await sql`
+        CREATE TABLE IF NOT EXISTS roles (
+          id VARCHAR(100) PRIMARY KEY,
+          name VARCHAR(100) UNIQUE NOT NULL,
+          description TEXT DEFAULT '',
+          is_system BOOLEAN DEFAULT FALSE,
+          is_active BOOLEAN DEFAULT TRUE,
+          created_at TIMESTAMPTZ DEFAULT NOW(),
+          updated_at TIMESTAMPTZ DEFAULT NOW()
+        );
+      `;
+
+      await sql`
+        CREATE TABLE IF NOT EXISTS permissions (
+          id VARCHAR(100) PRIMARY KEY,
+          action VARCHAR(100) NOT NULL,
+          subject VARCHAR(100) NOT NULL,
+          description TEXT DEFAULT '',
+          module_id VARCHAR(100) REFERENCES modules(id) ON DELETE SET NULL,
+          is_active BOOLEAN DEFAULT TRUE,
+          created_at TIMESTAMPTZ DEFAULT NOW(),
+          UNIQUE(action, subject)
+        );
+      `;
+
+      await sql`
+        CREATE TABLE IF NOT EXISTS role_permissions (
+          role_id VARCHAR(100) REFERENCES roles(id) ON DELETE CASCADE,
+          permission_id VARCHAR(100) REFERENCES permissions(id) ON DELETE CASCADE,
+          created_at TIMESTAMPTZ DEFAULT NOW(),
+          PRIMARY KEY (role_id, permission_id)
+        );
+      `;
+
+      await sql`
+        CREATE TABLE IF NOT EXISTS user_role_assignments (
+          user_id VARCHAR(100) REFERENCES employees(id) ON DELETE CASCADE,
+          role_id VARCHAR(100) REFERENCES roles(id) ON DELETE CASCADE,
+          assigned_at TIMESTAMPTZ DEFAULT NOW(),
+          PRIMARY KEY (user_id, role_id)
+        );
+      `;
+
+      await sql`
+        CREATE TABLE IF NOT EXISTS user_account_status (
+          user_id VARCHAR(100) PRIMARY KEY REFERENCES employees(id) ON DELETE CASCADE,
+          is_active BOOLEAN DEFAULT TRUE,
+          must_change_password BOOLEAN DEFAULT FALSE,
+          activation_status VARCHAR(50) DEFAULT 'ACTIVE',
+          last_login_at TIMESTAMPTZ DEFAULT NULL,
+          failed_login_count INT DEFAULT 0,
+          updated_at TIMESTAMPTZ DEFAULT NOW()
+        );
+      `;
+
+      await sql`
+        CREATE TABLE IF NOT EXISTS security_audit_events (
+          id VARCHAR(100) PRIMARY KEY,
+          kind VARCHAR(50) NOT NULL,
+          actor_id VARCHAR(100),
+          actor_email VARCHAR(255),
+          route TEXT NOT NULL,
+          method VARCHAR(20) NOT NULL,
+          required_check JSONB DEFAULT '{}'::jsonb,
+          details TEXT DEFAULT '',
+          created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+      `;
+      await sql`CREATE INDEX IF NOT EXISTS idx_security_audit_events_created ON security_audit_events(created_at DESC);`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_user_role_assignments_role ON user_role_assignments(role_id);`;
+
+      // Seed default modules
+      await sql`
+        INSERT INTO modules (id, name, code, description, icon, order_index) VALUES
+        ('mod_dash', 'Dashboard', 'dashboard', 'Executive overview and KPIs', 'dashboard', 1),
+        ('mod_proj', 'Projects & Sprints', 'projects', 'Project delivery, tasks, and sprint plans', 'folder', 2),
+        ('mod_fin', 'Finance & Accounting', 'finance', 'Invoices, bills, payments, and ledgers', 'account_balance', 3),
+        ('mod_master', 'Master Data', 'master_data', 'Client, supplier, and organizational records', 'database', 4),
+        ('mod_users', 'User Management', 'users', 'User accounts and activation status', 'group', 5),
+        ('mod_roles', 'Roles & Permissions', 'roles', 'Access policies and role assignments', 'security', 6),
+        ('mod_audit', 'Security Audit', 'audit', 'Security audit trail and denial events', 'history', 7)
+        ON CONFLICT (id) DO NOTHING;
+      `;
+
+      // Seed default permissions
+      await sql`
+        INSERT INTO permissions (id, action, subject, description, module_id) VALUES
+        ('perm_admin_manage', 'manage', 'admin', 'Super-admin unrestricted bypass and system management', 'mod_roles'),
+        ('perm_users_manage', 'manage', 'users', 'Create, edit, toggle users, and assign multiple roles', 'mod_users'),
+        ('perm_users_view', 'view', 'users', 'View user directory, profiles, and account details', 'mod_users'),
+        ('perm_roles_manage', 'manage', 'roles', 'Create custom roles, edit roles and toggle permission matrix', 'mod_roles'),
+        ('perm_roles_view', 'view', 'roles', 'View roles and permission definitions', 'mod_roles'),
+        ('perm_projects_manage', 'manage', 'projects', 'Create, edit, delete projects, tasks, and sprint plans', 'mod_proj'),
+        ('perm_projects_view', 'view', 'projects', 'View projects, tasks, and sprint plans', 'mod_proj'),
+        ('perm_finance_manage', 'manage', 'finance', 'Manage invoices, bills, disbursements, and accounting records', 'mod_fin'),
+        ('perm_finance_view', 'view', 'finance', 'View finance ledgers, aging cohorts, and statements', 'mod_fin'),
+        ('perm_master_manage', 'manage', 'master_data', 'Manage client and supplier master directory records', 'mod_master'),
+        ('perm_master_view', 'view', 'master_data', 'View master registry directories', 'mod_master'),
+        ('perm_audit_read', 'read', 'audit', 'Read security audit trail and access denial events', 'mod_audit'),
+        ('perm_reports_view', 'view', 'reports', 'Generate and export financial and operational reports', 'mod_dash')
+        ON CONFLICT (action, subject) DO NOTHING;
+      `;
+
+      // Seed built-in system roles
+      await sql`
+        INSERT INTO roles (id, name, description, is_system, is_active) VALUES
+        ('role_admin', 'Admin', 'Super-administrator with unrestricted authority and security management', true, true),
+        ('role_pm', 'Project Manager', 'Oversee project execution, stage gates, and sprint planning', true, true),
+        ('role_fin', 'Finance Manager', 'Manage AR/AP workflows, supplier bills, payment allocations, and ledger audits', true, true),
+        ('role_member', 'Member', 'General team member with standard task collaboration access', true, true),
+        ('role_viewer', 'Viewer', 'Read-only access across assigned projects and directories', true, true)
+        ON CONFLICT (name) DO NOTHING;
+      `;
+
+      // Seed role_permissions join
+      // Admin gets all permissions
+      await sql`
+        INSERT INTO role_permissions (role_id, permission_id)
+        SELECT 'role_admin', id FROM permissions
+        ON CONFLICT (role_id, permission_id) DO NOTHING;
+      `;
+
+      // Project Manager permissions
+      await sql`
+        INSERT INTO role_permissions (role_id, permission_id)
+        SELECT 'role_pm', id FROM permissions
+        WHERE subject IN ('projects', 'reports', 'master_data', 'users') AND action IN ('manage', 'view')
+           OR (subject = 'finance' AND action = 'view')
+        ON CONFLICT (role_id, permission_id) DO NOTHING;
+      `;
+
+      // Finance Manager permissions
+      await sql`
+        INSERT INTO role_permissions (role_id, permission_id)
+        SELECT 'role_fin', id FROM permissions
+        WHERE subject IN ('finance', 'master_data', 'reports')
+           OR (subject = 'projects' AND action = 'view')
+           OR (subject = 'users' AND action = 'view')
+        ON CONFLICT (role_id, permission_id) DO NOTHING;
+      `;
+
+      // Member permissions
+      await sql`
+        INSERT INTO role_permissions (role_id, permission_id)
+        SELECT 'role_member', id FROM permissions
+        WHERE (subject = 'projects' AND action IN ('view', 'manage'))
+           OR (subject = 'master_data' AND action = 'view')
+        ON CONFLICT (role_id, permission_id) DO NOTHING;
+      `;
+
+      // Viewer permissions
+      await sql`
+        INSERT INTO role_permissions (role_id, permission_id)
+        SELECT 'role_viewer', id FROM permissions
+        WHERE action = 'view'
+        ON CONFLICT (role_id, permission_id) DO NOTHING;
+      `;
+
+      // Backfill user_account_status for existing employees
+      await sql`
+        INSERT INTO user_account_status (user_id, is_active, must_change_password, activation_status)
+        SELECT id, true, false, 'ACTIVE'
+        FROM employees
+        ON CONFLICT (user_id) DO NOTHING;
+      `;
+
+      // Backfill user_role_assignments for existing employees
+      await sql`
+        INSERT INTO user_role_assignments (user_id, role_id)
+        SELECT
+          e.id,
+          CASE
+            WHEN e.is_admin = true OR LOWER(e.role) = 'admin' THEN 'role_admin'
+            WHEN LOWER(e.role) LIKE '%project manager%' THEN 'role_pm'
+            WHEN LOWER(e.role) LIKE '%finance%' THEN 'role_fin'
+            WHEN LOWER(e.role) = 'viewer' THEN 'role_viewer'
+            ELSE 'role_member'
+          END
+        FROM employees e
+        ON CONFLICT (user_id, role_id) DO NOTHING;
+      `;
     } catch (migErr) {
       console.warn('[DB] Schema migration notice:', migErr?.message || migErr);
     }
@@ -6382,4 +6581,524 @@ export async function importProjectPlanTx(projectId, { mode = 'merge', sprints =
     skipped: skippedCount,
     errors
   };
+}
+
+// =============================================================================
+// Dynamic RBAC Engine & Caching Layer
+// =============================================================================
+
+// In-memory RBAC Cache with 30s TTL
+const rbacCache = new Map();
+const RBAC_CACHE_TTL_MS = 30 * 1000; // 30 seconds
+
+export function invalidateRbacCache(userId = null) {
+  if (userId) {
+    rbacCache.delete(String(userId));
+  } else {
+    rbacCache.clear();
+  }
+}
+
+// Roles CRUD
+export async function getAllRoles() {
+  await initDb();
+  const rows = await sql`
+    SELECT
+      r.id,
+      r.name,
+      r.description,
+      r.is_system as "isSystem",
+      r.is_active as "isActive",
+      r.created_at as "createdAt",
+      r.updated_at as "updatedAt",
+      COUNT(DISTINCT rp.permission_id)::int as "permissionCount",
+      COUNT(DISTINCT ura.user_id)::int as "userCount"
+    FROM roles r
+    LEFT JOIN role_permissions rp ON r.id = rp.role_id
+    LEFT JOIN user_role_assignments ura ON r.id = ura.role_id
+    GROUP BY r.id
+    ORDER BY r.is_system DESC, r.name ASC;
+  `;
+  return rows;
+}
+
+export async function getRoleById(id) {
+  await initDb();
+  const roles = await sql`
+    SELECT
+      id,
+      name,
+      description,
+      is_system as "isSystem",
+      is_active as "isActive",
+      created_at as "createdAt",
+      updated_at as "updatedAt"
+    FROM roles
+    WHERE id = ${id};
+  `;
+  if (!roles[0]) return null;
+
+  const perms = await sql`
+    SELECT
+      p.id,
+      p.action,
+      p.subject,
+      (p.subject || '.' || p.action) as key,
+      p.description,
+      p.module_id as "moduleId"
+    FROM role_permissions rp
+    JOIN permissions p ON rp.permission_id = p.id
+    WHERE rp.role_id = ${id} AND p.is_active = true
+    ORDER BY p.subject ASC, p.action ASC;
+  `;
+
+  return {
+    ...roles[0],
+    permissions: perms,
+    permissionKeys: perms.map(p => p.key)
+  };
+}
+
+export async function createRole({ name, description = '', isSystem = false, isActive = true }) {
+  await initDb();
+  const cleanName = (name || '').trim();
+  if (!cleanName) throw new Error('Role name is required.');
+
+  const roleId = 'role_' + cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + Date.now().toString(36);
+  const rows = await sql`
+    INSERT INTO roles (id, name, description, is_system, is_active, created_at, updated_at)
+    VALUES (${roleId}, ${cleanName}, ${description}, ${Boolean(isSystem)}, ${Boolean(isActive)}, NOW(), NOW())
+    RETURNING id, name, description, is_system as "isSystem", is_active as "isActive", created_at as "createdAt";
+  `;
+  invalidateRbacCache();
+  return rows[0];
+}
+
+export async function updateRole(id, { name, description, isActive }) {
+  await initDb();
+  const existing = await sql`SELECT * FROM roles WHERE id = ${id};`;
+  if (!existing[0]) throw new Error(`Role with id ${id} not found.`);
+
+  const cleanName = name !== undefined ? name.trim() : existing[0].name;
+  const cleanDesc = description !== undefined ? description : existing[0].description;
+  const activeVal = isActive !== undefined ? Boolean(isActive) : existing[0].is_active;
+
+  const rows = await sql`
+    UPDATE roles
+    SET
+      name = ${cleanName},
+      description = ${cleanDesc},
+      is_active = ${activeVal},
+      updated_at = NOW()
+    WHERE id = ${id}
+    RETURNING id, name, description, is_system as "isSystem", is_active as "isActive", updated_at as "updatedAt";
+  `;
+  invalidateRbacCache();
+  return rows[0];
+}
+
+export async function deleteRole(id) {
+  await initDb();
+  const existing = await sql`SELECT * FROM roles WHERE id = ${id};`;
+  if (!existing[0]) throw new Error(`Role with id ${id} not found.`);
+  if (existing[0].is_system) {
+    throw new Error('Built-in system roles cannot be deleted.');
+  }
+
+  await sql`DELETE FROM roles WHERE id = ${id};`;
+  invalidateRbacCache();
+  return { success: true, deletedId: id };
+}
+
+// Permissions Catalog
+export async function getAllPermissions() {
+  await initDb();
+  const rows = await sql`
+    SELECT
+      p.id,
+      p.action,
+      p.subject,
+      (p.subject || '.' || p.action) as key,
+      p.description,
+      p.module_id as "moduleId",
+      p.is_active as "isActive",
+      m.name as "moduleName",
+      m.code as "moduleCode",
+      m.icon as "moduleIcon",
+      m.order_index as "moduleOrder"
+    FROM permissions p
+    LEFT JOIN modules m ON p.module_id = m.id
+    WHERE p.is_active = true
+    ORDER BY COALESCE(m.order_index, 99) ASC, p.subject ASC, p.action ASC;
+  `;
+  return rows;
+}
+
+export async function getRolePermissions(roleId) {
+  await initDb();
+  const rows = await sql`
+    SELECT
+      p.id,
+      p.action,
+      p.subject,
+      (p.subject || '.' || p.action) as key,
+      p.description,
+      p.module_id as "moduleId"
+    FROM role_permissions rp
+    JOIN permissions p ON rp.permission_id = p.id
+    WHERE rp.role_id = ${roleId} AND p.is_active = true
+    ORDER BY p.subject ASC, p.action ASC;
+  `;
+  return rows;
+}
+
+export async function updateRolePermissions(roleId, permissionIds = []) {
+  await initDb();
+  const roleCheck = await sql`SELECT id, is_system, name FROM roles WHERE id = ${roleId};`;
+  if (!roleCheck[0]) throw new Error(`Role with id ${roleId} not found.`);
+
+  // Delete existing role permissions
+  await sql`DELETE FROM role_permissions WHERE role_id = ${roleId};`;
+
+  if (Array.isArray(permissionIds) && permissionIds.length > 0) {
+    // Deduplicate IDs
+    const uniqueIds = Array.from(new Set(permissionIds.filter(Boolean)));
+    for (const pid of uniqueIds) {
+      await sql`
+        INSERT INTO role_permissions (role_id, permission_id, created_at)
+        VALUES (${roleId}, ${pid}, NOW())
+        ON CONFLICT (role_id, permission_id) DO NOTHING;
+      `;
+    }
+  }
+
+  invalidateRbacCache();
+  return { success: true, roleId, updatedPermissionCount: permissionIds.length };
+}
+
+// User Roles & Server-Authoritative Permissions Resolution (with 30s TTL cache)
+export async function getUserRolesAndPermissions(userId) {
+  if (!userId) {
+    return {
+      roles: [],
+      permissions: [],
+      mustChangePassword: false,
+      isActive: false,
+      activationStatus: 'PENDING_ACTIVATION',
+      isAdmin: false
+    };
+  }
+
+  const sUserId = String(userId);
+  const cached = rbacCache.get(sUserId);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
+  }
+
+  await initDb();
+
+  // 1. Fetch user account status & employee flags
+  const userRows = await sql`
+    SELECT
+      e.id,
+      e.full_name as "fullName",
+      e.email,
+      e.is_admin as "isAdmin",
+      e.role as "legacyRole",
+      COALESCE(uas.is_active, true) as "isActive",
+      COALESCE(uas.must_change_password, false) as "mustChangePassword",
+      COALESCE(uas.activation_status, 'ACTIVE') as "activationStatus"
+    FROM employees e
+    LEFT JOIN user_account_status uas ON e.id = uas.user_id
+    WHERE e.id = ${sUserId};
+  `;
+
+  if (!userRows[0]) {
+    return {
+      roles: [],
+      permissions: [],
+      mustChangePassword: false,
+      isActive: false,
+      activationStatus: 'PENDING_ACTIVATION',
+      isAdmin: false
+    };
+  }
+
+  const user = userRows[0];
+  const isSuperAdmin = Boolean(
+    user.isAdmin || (user.legacyRole || '').toLowerCase() === 'admin'
+  );
+
+  // 2. Fetch assigned active roles
+  const rolesRows = await sql`
+    SELECT r.id, r.name
+    FROM user_role_assignments ura
+    JOIN roles r ON ura.role_id = r.id
+    WHERE ura.user_id = ${sUserId} AND r.is_active = true;
+  `;
+
+  let roles = rolesRows.map(r => r.name);
+
+  // If user is designated as admin in employees table, guarantee Admin role is attached
+  if (isSuperAdmin && !roles.some(r => r.toLowerCase() === 'admin')) {
+    roles.unshift('Admin');
+  }
+  if (roles.length === 0) {
+    roles = [user.legacyRole || 'Member'];
+  }
+
+  // 3. Fetch all assigned permissions
+  const permsRows = await sql`
+    SELECT DISTINCT (p.subject || '.' || p.action) as key
+    FROM user_role_assignments ura
+    JOIN roles r ON ura.role_id = r.id
+    JOIN role_permissions rp ON r.id = rp.role_id
+    JOIN permissions p ON rp.permission_id = p.id
+    WHERE ura.user_id = ${sUserId} AND r.is_active = true AND p.is_active = true;
+  `;
+
+  let permissions = permsRows.map(p => p.key);
+
+  // Super-admin always holds admin.manage and all permissions
+  if (isSuperAdmin || roles.some(r => r.toLowerCase() === 'admin')) {
+    if (!permissions.includes('admin.manage')) {
+      permissions.unshift('admin.manage');
+    }
+  }
+
+  const result = {
+    roles,
+    permissions,
+    mustChangePassword: Boolean(user.mustChangePassword),
+    isActive: Boolean(user.isActive),
+    activationStatus: user.activationStatus || 'ACTIVE',
+    isAdmin: isSuperAdmin
+  };
+
+  rbacCache.set(sUserId, {
+    data: result,
+    expiresAt: Date.now() + RBAC_CACHE_TTL_MS
+  });
+
+  return result;
+}
+
+// User Role Assignments
+export async function getUserRoleAssignments(userId) {
+  await initDb();
+  const rows = await sql`
+    SELECT
+      r.id,
+      r.name,
+      r.description,
+      r.is_system as "isSystem",
+      r.is_active as "isActive",
+      ura.assigned_at as "assignedAt"
+    FROM user_role_assignments ura
+    JOIN roles r ON ura.role_id = r.id
+    WHERE ura.user_id = ${String(userId)} AND r.is_active = true
+    ORDER BY r.is_system DESC, r.name ASC;
+  `;
+  return rows;
+}
+
+export async function assignUserRoles(userId, roleIds = []) {
+  await initDb();
+  const sUserId = String(userId);
+
+  const emp = await sql`SELECT id, full_name, email, role, is_admin FROM employees WHERE id = ${sUserId};`;
+  if (!emp[0]) throw new Error(`User with id ${sUserId} not found.`);
+
+  // Delete existing role assignments
+  await sql`DELETE FROM user_role_assignments WHERE user_id = ${sUserId};`;
+
+  if (Array.isArray(roleIds) && roleIds.length > 0) {
+    const uniqueRoleIds = Array.from(new Set(roleIds.filter(Boolean)));
+    for (const rid of uniqueRoleIds) {
+      await sql`
+        INSERT INTO user_role_assignments (user_id, role_id, assigned_at)
+        VALUES (${sUserId}, ${rid}, NOW())
+        ON CONFLICT (user_id, role_id) DO NOTHING;
+      `;
+    }
+  }
+
+  // Update legacy role string on employee record for backward compatibility
+  const assigned = await sql`
+    SELECT r.name, r.is_system
+    FROM user_role_assignments ura
+    JOIN roles r ON ura.role_id = r.id
+    WHERE ura.user_id = ${sUserId}
+    ORDER BY r.is_system DESC, r.name ASC;
+  `;
+
+  const primaryRole = assigned[0]?.name || 'Member';
+  const hasAdmin = assigned.some(r => r.name.toLowerCase() === 'admin');
+
+  await sql`
+    UPDATE employees
+    SET
+      role = ${primaryRole},
+      is_admin = ${hasAdmin}
+    WHERE id = ${sUserId};
+  `;
+
+  invalidateRbacCache(sUserId);
+  return { success: true, userId: sUserId, assignedRoles: assigned };
+}
+
+// User Account Status (Activation & forced password changes)
+export async function getUserAccountStatus(userId) {
+  await initDb();
+  const rows = await sql`
+    SELECT
+      user_id as "userId",
+      is_active as "isActive",
+      must_change_password as "mustChangePassword",
+      activation_status as "activationStatus",
+      last_login_at as "lastLoginAt",
+      failed_login_count as "failedLoginCount",
+      updated_at as "updatedAt"
+    FROM user_account_status
+    WHERE user_id = ${String(userId)};
+  `;
+  return rows[0] || {
+    userId: String(userId),
+    isActive: true,
+    mustChangePassword: false,
+    activationStatus: 'ACTIVE',
+    lastLoginAt: null,
+    failedLoginCount: 0
+  };
+}
+
+export async function updateUserAccountStatus(userId, { isActive, mustChangePassword, activationStatus }) {
+  await initDb();
+  const sUserId = String(userId);
+
+  const existing = await getUserAccountStatus(sUserId);
+  const activeVal = isActive !== undefined ? Boolean(isActive) : existing.isActive;
+  const changePassVal = mustChangePassword !== undefined ? Boolean(mustChangePassword) : existing.mustChangePassword;
+  const statusVal = activationStatus !== undefined ? String(activationStatus).toUpperCase() : existing.activationStatus;
+
+  await sql`
+    INSERT INTO user_account_status (user_id, is_active, must_change_password, activation_status, updated_at)
+    VALUES (${sUserId}, ${activeVal}, ${changePassVal}, ${statusVal}, NOW())
+    ON CONFLICT (user_id) DO UPDATE SET
+      is_active = ${activeVal},
+      must_change_password = ${changePassVal},
+      activation_status = ${statusVal},
+      updated_at = NOW();
+  `;
+
+  invalidateRbacCache(sUserId);
+  return {
+    userId: sUserId,
+    isActive: activeVal,
+    mustChangePassword: changePassVal,
+    activationStatus: statusVal
+  };
+}
+
+export async function recordUserLoginSuccess(userId) {
+  await initDb();
+  await sql`
+    UPDATE user_account_status
+    SET
+      last_login_at = NOW(),
+      failed_login_count = 0,
+      activation_status = 'ACTIVE'
+    WHERE user_id = ${String(userId)};
+  `;
+  invalidateRbacCache(String(userId));
+}
+
+export async function recordUserLoginFailure(userId) {
+  await initDb();
+  await sql`
+    UPDATE user_account_status
+    SET
+      failed_login_count = COALESCE(failed_login_count, 0) + 1
+    WHERE user_id = ${String(userId)};
+  `;
+  invalidateRbacCache(String(userId));
+}
+
+// User Management Aggregated View for Admin UI
+export async function getAllUsersWithRbac() {
+  await initDb();
+  const rows = await sql`
+    SELECT
+      e.id,
+      e.full_name as "fullName",
+      e.email,
+      e.role as "primaryRole",
+      e.avatar,
+      e.is_admin as "isAdmin",
+      e.created_at as "createdAt",
+      COALESCE(uas.is_active, true) as "isActive",
+      COALESCE(uas.must_change_password, false) as "mustChangePassword",
+      COALESCE(uas.activation_status, 'ACTIVE') as "activationStatus",
+      uas.last_login_at as "lastLoginAt",
+      COALESCE(
+        json_agg(
+          json_build_object(
+            'id', r.id,
+            'name', r.name,
+            'isSystem', r.is_system,
+            'isActive', r.is_active
+          )
+        ) FILTER (WHERE r.id IS NOT NULL),
+        '[]'::json
+      ) as roles
+    FROM employees e
+    LEFT JOIN user_account_status uas ON e.id = uas.user_id
+    LEFT JOIN user_role_assignments ura ON e.id = ura.user_id
+    LEFT JOIN roles r ON ura.role_id = r.id AND r.is_active = true
+    GROUP BY e.id, uas.is_active, uas.must_change_password, uas.activation_status, uas.last_login_at
+    ORDER BY e.full_name ASC;
+  `;
+  return rows;
+}
+
+// Security Audit Events
+export async function recordSecurityAuditEvent({ kind, actorId, actorEmail, route, method = 'GET', requiredCheck = {}, details = '' }) {
+  await initDb();
+  const eventId = 'sec_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+  const rows = await sql`
+    INSERT INTO security_audit_events (id, kind, actor_id, actor_email, route, method, required_check, details, created_at)
+    VALUES (
+      ${eventId},
+      ${kind || 'auth'},
+      ${actorId || null},
+      ${actorEmail || null},
+      ${route || ''},
+      ${method || 'GET'},
+      ${JSON.stringify(requiredCheck || {})}::jsonb,
+      ${details || ''},
+      NOW()
+    )
+    RETURNING *;
+  `;
+  return rows[0];
+}
+
+export async function getSecurityAuditEvents(limit = 100) {
+  await initDb();
+  const rows = await sql`
+    SELECT
+      id,
+      kind,
+      actor_id as "actorId",
+      actor_email as "actorEmail",
+      route,
+      method,
+      required_check as "requiredCheck",
+      details,
+      created_at as "createdAt"
+    FROM security_audit_events
+    ORDER BY created_at DESC
+    LIMIT ${Number(limit) || 100};
+  `;
+  return rows;
 }

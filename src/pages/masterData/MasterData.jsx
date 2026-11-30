@@ -7,7 +7,7 @@ import { useData } from '../../context/DataContext';
 import { fetchFinanceData, loadFinanceData, saveFinanceData, subscribeFinanceData } from '../finance/financeData';
 import FinanceBrowserImportBanner from '../../components/finance/FinanceBrowserImportBanner';
 import { FinanceLoadingSpinner, FinanceErrorBanner } from '../../components/finance/FinancePageStatus';
-import { TableSkeleton, DetailDrawerSkeleton } from '../../components/common/Skeleton';
+import { TableSkeleton, DetailDrawerSkeleton, RolesMatrixSkeleton } from '../../components/common/Skeleton';
 import AddEntityModal from './modals/AddEntityModal';
 import UploadVaultModal from './modals/UploadVaultModal';
 import CompanyDossier from './CompanyDossier';
@@ -17,6 +17,7 @@ import MasterDataHeader from './components/MasterDataHeader';
 import MasterEntityTable from './components/MasterEntityTable';
 import EntityInspector from './components/EntityInspector';
 import EmployeesTab from './components/EmployeesTab';
+import RolesMatrixTab from './components/RolesMatrixTab';
 import DeleteEntityModal from './components/DeleteEntityModal';
 
 const MasterData = ({ fixedSegment }) => {
@@ -73,18 +74,20 @@ const MasterData = ({ fixedSegment }) => {
     if (fixedSegment) return fixedSegment;
     if (currentPath.includes('/master-data/clients') || currentPath.includes('/master-data/client')) return 'CLIENTS';
     if (currentPath.includes('/master-data/suppliers') || currentPath.includes('/master-data/supplier')) return 'SUPPLIERS';
-    if (currentPath.includes('/master-data/user-management') || currentPath.includes('/master-data/users') || currentPath.includes('/master-data/employees')) return 'EMPLOYEES';
+    if (currentPath.includes('/master-data/roles') || currentPath.includes('/admin/roles')) return 'ROLES';
+    if (currentPath.includes('/master-data/user-management') || currentPath.includes('/master-data/users') || currentPath.includes('/master-data/employees') || currentPath.includes('/admin/users')) return 'EMPLOYEES';
     return null;
   }, [fixedSegment, currentPath]);
 
   const paramTab = searchParams.get('tab')?.toUpperCase();
   const initialSegment = segmentFromPath || (
     paramTab === 'SUPPLIERS' || paramTab === 'SUPPLIER' ? 'SUPPLIERS' :
+    paramTab === 'ROLES' || paramTab === 'ROLE' || paramTab === 'PERMISSIONS' ? 'ROLES' :
     paramTab === 'EMPLOYEES' || paramTab === 'EMPLOYEE' || paramTab === 'USERS' || paramTab === 'TEAM' ? 'EMPLOYEES' :
     'CLIENTS'
   );
 
-  const [activeSegment, setActiveSegment] = useState(initialSegment); // 'CLIENTS' | 'SUPPLIERS' | 'EMPLOYEES'
+  const [activeSegment, setActiveSegment] = useState(initialSegment); // 'CLIENTS' | 'SUPPLIERS' | 'EMPLOYEES' | 'ROLES'
 
   useEffect(() => {
     if (segmentFromPath) {
@@ -103,6 +106,8 @@ const MasterData = ({ fixedSegment }) => {
       navigate('/master-data/suppliers');
     } else if (seg === 'EMPLOYEES') {
       navigate('/master-data/user-management');
+    } else if (seg === 'ROLES') {
+      navigate('/master-data/roles');
     }
 
     // Auto-select first matching entity when switching tabs
@@ -434,18 +439,22 @@ const MasterData = ({ fixedSegment }) => {
       {error && <FinanceErrorBanner error={error} onRetry={loadData} />}
 
       {isLoading ? (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          <div className="xl:col-span-8">
-            <TableSkeleton columns={5} rows={7} />
+        activeSegment === 'ROLES' ? (
+          <RolesMatrixSkeleton />
+        ) : (
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            <div className="xl:col-span-8">
+              <TableSkeleton columns={5} rows={7} />
+            </div>
+            <div className="xl:col-span-4 bg-white rounded-2xl border border-gray-100 shadow-xs overflow-hidden">
+              <DetailDrawerSkeleton />
+            </div>
           </div>
-          <div className="xl:col-span-4 bg-white rounded-2xl border border-gray-100 shadow-xs overflow-hidden">
-            <DetailDrawerSkeleton />
-          </div>
-        </div>
+        )
       ) : (
         <>
-          {/* Main Grid: Directory Table + 360 Entity Inspector Side Panel */}
-          {activeSegment !== 'EMPLOYEES' && (
+          {/* Main Grid: Directory Table + 360 Entity Inspector Side Panel (Clients or Suppliers) */}
+          {(activeSegment === 'CLIENTS' || activeSegment === 'SUPPLIERS') && (
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
               {/* Left / Center: Interactive Master Table */}
               <div className="xl:col-span-8 bg-white rounded-2xl border border-gray-100 shadow-xs overflow-hidden flex flex-col">
@@ -524,6 +533,11 @@ const MasterData = ({ fixedSegment }) => {
               supplierCount={supplierCount}
               handleSelectSegment={handleSelectSegment}
             />
+          )}
+
+          {/* Roles & Permissions Access Matrix */}
+          {activeSegment === 'ROLES' && (
+            <RolesMatrixTab />
           )}
         </>
       )}

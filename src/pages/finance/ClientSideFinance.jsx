@@ -405,42 +405,42 @@ export const ClientSideFinance = ({ fixedTab }) => {
   };
 
   const isSalesRoute = location.pathname.startsWith('/sales');
-  
+
   const pageTitle = isSalesRoute
     ? 'Client Purchase Orders'
     : activeSubTab === 'INVOICES'
-    ? 'Client Invoices'
-    : activeSubTab === 'PAYMENTS'
-    ? 'Receipts & Payment Collections'
-    : activeSubTab === 'AGEING'
-    ? 'Accounts Receivable Ageing'
-    : activeSubTab === 'STATEMENTS'
-    ? 'Client Account Statements'
-    : 'Client-Side Financial Operations';
+      ? 'Client Invoices'
+      : activeSubTab === 'PAYMENTS'
+        ? 'Receipts & Payment Collections'
+        : activeSubTab === 'AGEING'
+          ? 'Accounts Receivable Ageing'
+          : activeSubTab === 'STATEMENTS'
+            ? 'Client Account Statements'
+            : 'Client-Side Financial Operations';
 
   const pageBadge = isSalesRoute
     ? 'Sales Workflow'
     : activeSubTab === 'POS'
-    ? 'Client POs'
-    : activeSubTab === 'INVOICES'
-    ? 'Invoicing'
-    : activeSubTab === 'PAYMENTS'
-    ? 'Receipts'
-    : activeSubTab === 'AGEING'
-    ? 'AR Ageing'
-    : 'Statements';
+      ? 'Client POs'
+      : activeSubTab === 'INVOICES'
+        ? 'Invoicing'
+        : activeSubTab === 'PAYMENTS'
+          ? 'Receipts'
+          : activeSubTab === 'AGEING'
+            ? 'AR Ageing'
+            : 'Statements';
 
   const pageDescription = isSalesRoute
     ? 'Authoritative SOW contract caps, client purchase order intakes, and milestone billing schedules'
     : activeSubTab === 'INVOICES'
-    ? 'Multi-tax invoicing, milestone drawdowns, payment terms, and invoice status tracking'
-    : activeSubTab === 'PAYMENTS'
-    ? 'Receipt reconciliation, wire settlement recordings, and customer balance updates'
-    : activeSubTab === 'AGEING'
-    ? 'Receivables overdue exposure across 30, 60, and 90+ days aging cohorts'
-    : activeSubTab === 'STATEMENTS'
-    ? 'Consolidated client statements of account, lifetime billing, and remittance history'
-    : 'Institutional client PO contract intake, drawdowns, multi-tax invoicing, and payment reconciliation';
+      ? 'Multi-tax invoicing, milestone drawdowns, payment terms, and invoice status tracking'
+      : activeSubTab === 'PAYMENTS'
+        ? 'Receipt reconciliation, wire settlement recordings, and customer balance updates'
+        : activeSubTab === 'AGEING'
+          ? 'Receivables overdue exposure across 30, 60, and 90+ days aging cohorts'
+          : activeSubTab === 'STATEMENTS'
+            ? 'Consolidated client statements of account, lifetime billing, and remittance history'
+            : 'Institutional client PO contract intake, drawdowns, multi-tax invoicing, and payment reconciliation';
 
   if (!loading && !user) {
     return <Navigate to="/login" replace />;

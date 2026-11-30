@@ -44,21 +44,6 @@ export const SupplierSideFinance = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Redirect legacy AP tabs directly to dedicated Accounts Payable pages
-  const tabParam = (searchParams.get('tab') || '').toUpperCase();
-  if (tabParam === 'BILLS' || tabParam === 'INVOICES' || tabParam === 'INVOICE' || tabParam === 'BILL') {
-    return <Navigate to="/finance/supplier-invoices" replace />;
-  }
-  if (tabParam === 'PAYMENTS' || tabParam === 'PAYMENT') {
-    return <Navigate to="/finance/payments" replace />;
-  }
-  if (tabParam === 'AGEING' || tabParam === 'AGING') {
-    return <Navigate to="/finance/ap-ageing" replace />;
-  }
-  if (tabParam === 'STATEMENTS' || tabParam === 'STATEMENT') {
-    return <Navigate to="/finance/supplier-statements" replace />;
-  }
-
   // State loaded from API or memory cache
   const [data, setData] = useState(() => loadFinanceData());
   const [isLoading, setIsLoading] = useState(true);
@@ -303,6 +288,21 @@ export const SupplierSideFinance = () => {
     setSelectedPoForMatch(spo);
     setThreeWayMatchOpen(true);
   };
+
+  // Redirect legacy AP tabs directly to dedicated Accounts Payable pages
+  const tabParam = (searchParams.get('tab') || '').toUpperCase();
+  if (tabParam === 'BILLS' || tabParam === 'INVOICES' || tabParam === 'INVOICE' || tabParam === 'BILL') {
+    return <Navigate to="/finance/supplier-invoices" replace />;
+  }
+  if (tabParam === 'PAYMENTS' || tabParam === 'PAYMENT') {
+    return <Navigate to="/finance/payments" replace />;
+  }
+  if (tabParam === 'AGEING' || tabParam === 'AGING') {
+    return <Navigate to="/finance/ap-ageing" replace />;
+  }
+  if (tabParam === 'STATEMENTS' || tabParam === 'STATEMENT') {
+    return <Navigate to="/finance/supplier-statements" replace />;
+  }
 
   const pageTitle = 'Supplier Purchase Orders';
   const pageBadge = 'Purchases';
