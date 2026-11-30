@@ -1354,7 +1354,7 @@ export function SprintPlanTab({ project }) {
                                         )}
                                         <button
                                           type="button"
-                                          className="font-bold text-gray-900 hover:text-blue-600 text-left text-sm tracking-tight transition cursor-pointer"
+                                          className="font-normal text-gray-900 hover:text-blue-600 text-left text-sm tracking-tight transition cursor-pointer"
                                           onClick={() => {
                                             setEditingTask(t);
                                             setIsTaskModalOpen(true);
@@ -1656,7 +1656,7 @@ export function SprintPlanTab({ project }) {
                                   )}
                                   <button
                                     type="button"
-                                    className="font-bold text-gray-900 hover:text-blue-600 text-left text-sm tracking-tight transition cursor-pointer"
+                                    className="font-normal text-gray-900 hover:text-blue-600 text-left text-sm tracking-tight transition cursor-pointer"
                                     onClick={() => {
                                       setEditingTask(t);
                                       setIsTaskModalOpen(true);

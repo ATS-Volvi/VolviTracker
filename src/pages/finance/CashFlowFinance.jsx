@@ -14,6 +14,7 @@ import {
 } from './financeData';
 import { FinanceBrowserImportBanner } from '../../components/finance/FinanceBrowserImportBanner';
 import { FinanceLoadingSpinner, FinanceErrorBanner } from '../../components/finance/FinancePageStatus';
+import { FinancePageSkeleton } from '../../components/common/Skeleton';
 import { convertToUsd } from './financeCalcs';
 
 import RecordCashTransactionModal from './modals/RecordCashTransactionModal';
@@ -266,7 +267,7 @@ export const CashFlowFinance = () => {
       {error && <FinanceErrorBanner error={error} onRetry={loadData} />}
 
       {isLoading ? (
-        <FinanceLoadingSpinner message="Loading cashflow and liquidity reports..." />
+        <FinancePageSkeleton kpiCount={4} tableColumns={6} tableRows={6} />
       ) : (
         <>
           {/* Filter Toolbar */}

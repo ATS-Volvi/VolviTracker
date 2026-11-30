@@ -1427,7 +1427,7 @@ export const TasksTab = ({
                                 )}
                                 <button
                                   type="button"
-                                  className="font-bold text-gray-900 hover:text-blue-600 text-left text-sm tracking-tight transition cursor-pointer"
+                                  className="font-normal text-gray-900 hover:text-blue-600 text-left text-sm tracking-tight transition cursor-pointer"
                                   onClick={() => { setEditing(t); setOpen(true); }}
                                 >
                                   {t.name}

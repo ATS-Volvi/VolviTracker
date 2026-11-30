@@ -8,7 +8,11 @@ import {
   divMoney,
   roundMoney,
   convertToUsd,
+  getLocalDateString,
+  getInvoicePayments,
   calcInvoiceState,
+  calcReceiptsMetrics,
+  validateReceiptAllocation,
   validateClientPayment,
   calcSupplierPoState,
   validateSupplierPayment,
@@ -29,7 +33,8 @@ import {
   recalculateAllClientPos,
   isDateInLockedPeriod,
   calculateArAgeing,
-  calculateApAgeing
+  calculateApAgeing,
+  calculateClientStatement
 } from './financeCalcs';
 
 describe('financeCalcs - Integer Cents Money Math', () => {
@@ -877,5 +882,243 @@ describe('financeCalcs - Real AR and AP Ageing Reports', () => {
     expect(apReport.items.length).toBe(3);
   });
 });
+
+describe('financeCalcs - Multi-Invoice Receipt Allocations & Metrics', () => {
+  it('allocates a single payment receipt across multiple invoices accurately', () => {
+    const invA = { invoiceNumber: 'INV-A', amountUsd: 5000, currency: 'USD' };
+    const invB = { invoiceNumber: 'INV-B', amountUsd: 10000, currency: 'USD' };
+
+    // Receipt of $10,000 allocated: $5,000 to INV-A, $3,000 to INV-B, $2,000 unallocated
+    const multiAllocPayment = {
+      id: 'RCPT-MULTI-1',
+      date: '2026-06-01',
+      amountNative: 10000,
+      amountUsd: 10000,
+      currency: 'USD',
+      allocatedAmountUsd: 8000,
+      unallocatedAmountUsd: 2000,
+      allocations: [
+        { invoiceNumber: 'INV-A', allocatedAmountUsd: 5000, currency: 'USD' },
+        { invoiceNumber: 'INV-B', allocatedAmountUsd: 3000, currency: 'USD' },
+      ],
+      status: 'Partially Allocated',
+    };
+
+    const payments = [multiAllocPayment];
+
+    const stateA = calcInvoiceState(invA, getInvoicePayments('INV-A', payments));
+    expect(stateA.receivedUsd).toBe(5000);
+    expect(stateA.balanceUsd).toBe(0);
+    expect(stateA.status).toBe('Paid');
+
+    const stateB = calcInvoiceState(invB, getInvoicePayments('INV-B', payments));
+    expect(stateB.receivedUsd).toBe(3000);
+    expect(stateB.balanceUsd).toBe(7000);
+    expect(stateB.status).toBe('Partially Paid');
+  });
+
+  it('correctly calculates Receipts KPIs including monthly, today, and unallocated amounts', () => {
+    const today = new Date();
+    const todayStr = getLocalDateString(today);
+    const earlierThisMonth = new Date(today.getFullYear(), today.getMonth(), 2);
+    const earlierThisMonthStr = getLocalDateString(earlierThisMonth);
+
+    const testReceipts = [
+      {
+        id: 'R-1',
+        date: todayStr,
+        amountUsd: 12000,
+        allocatedAmountUsd: 12000,
+        unallocatedAmountUsd: 0,
+        status: 'Allocated'
+      },
+      {
+        id: 'R-2',
+        date: earlierThisMonthStr,
+        amountUsd: 5000,
+        allocatedAmountUsd: 2000,
+        unallocatedAmountUsd: 3000,
+        status: 'Partially Allocated'
+      },
+      {
+        id: 'R-3',
+        date: earlierThisMonthStr,
+        amountUsd: 4000,
+        allocatedAmountUsd: 0,
+        unallocatedAmountUsd: 4000,
+        status: 'Unallocated'
+      },
+      {
+        id: 'R-VOID',
+        date: todayStr,
+        amountUsd: 9999,
+        allocatedAmountUsd: 0,
+        unallocatedAmountUsd: 9999,
+        status: 'Void'
+      }
+    ];
+
+    const metrics = calcReceiptsMetrics(testReceipts, today);
+    expect(metrics.totalReceivedThisMonth).toBe(21000); // 12000 + 5000 + 4000
+    expect(metrics.totalReceivedToday).toBe(12000);
+    expect(metrics.unallocatedAmount).toBe(7000); // 3000 + 4000
+    expect(metrics.unallocatedCount).toBe(2);
+    expect(metrics.partialReceiptsCount).toBe(1);
+    expect(metrics.totalTransactionsCount).toBe(3);
+  });
+
+  it('validates allocation bounds against receipt amount and invoice balance', () => {
+    const invoices = [
+      { invoiceNumber: 'INV-1', balanceUsd: 1000 },
+      { invoiceNumber: 'INV-2', balanceUsd: 2000 },
+    ];
+
+    // Valid allocation
+    const validRes = validateReceiptAllocation({
+      receiptAmount: 3000,
+      allocations: [
+        { invoiceNumber: 'INV-1', allocatedAmountNative: 1000 },
+        { invoiceNumber: 'INV-2', allocatedAmountNative: 1500 },
+      ],
+      invoices
+    });
+    expect(validRes.valid).toBe(true);
+    expect(validRes.totalAllocatedNative).toBe(2500);
+    expect(validRes.unallocatedNative).toBe(500);
+
+    // Over-allocation exceeding receipt total
+    const overReceiptRes = validateReceiptAllocation({
+      receiptAmount: 2000,
+      allocations: [
+        { invoiceNumber: 'INV-1', allocatedAmountNative: 1000 },
+        { invoiceNumber: 'INV-2', allocatedAmountNative: 1500 },
+      ],
+      invoices
+    });
+    expect(overReceiptRes.valid).toBe(false);
+    expect(overReceiptRes.errors.length).toBeGreaterThan(0);
+
+    // Over-allocation exceeding invoice balance
+    const overInvoiceRes = validateReceiptAllocation({
+      receiptAmount: 5000,
+      allocations: [
+        { invoiceNumber: 'INV-1', allocatedAmountNative: 1500 }, // Balance is only 1000!
+      ],
+      invoices
+    });
+    expect(overInvoiceRes.valid).toBe(false);
+    expect(overInvoiceRes.errors[0]).toContain('exceeds outstanding balance');
+  });
+
+  describe('calculateClientStatement - Statement of Account & Ledger', () => {
+    const testInvoices = [
+      { id: '1', invoiceNumber: 'INV-01', clientName: 'Acme Corp', issueDate: '2025-01-10', amountUsd: 1000, currency: 'USD' },
+      { id: '2', invoiceNumber: 'INV-02', clientName: 'Acme Corp', issueDate: '2025-02-15', amountUsd: 2500, currency: 'USD' },
+      { id: '3', invoiceNumber: 'INV-03', clientName: 'Beta LLC', issueDate: '2025-02-20', amountUsd: 3000, currency: 'USD' },
+      { id: '4', invoiceNumber: 'INV-04', clientName: 'Acme Corp', issueDate: '2025-03-05', amountUsd: 1200, currency: 'USD' },
+      { id: '5', invoiceNumber: 'INV-VOID', clientName: 'Acme Corp', issueDate: '2025-03-10', amountUsd: 900, isVoid: true }
+    ];
+
+    const testPayments = [
+      { id: 'P1', receiptNumber: 'RCPT-01', clientName: 'Acme Corp', date: '2025-01-20', amountUsd: 1000, currency: 'USD', invoiceNumber: 'INV-01' },
+      { id: 'P2', receiptNumber: 'RCPT-02', clientName: 'Acme Corp', date: '2025-02-25', amountUsd: 1500, currency: 'USD', invoiceNumber: 'INV-02' },
+      { id: 'P3', receiptNumber: 'RCPT-03', clientName: 'Beta LLC', date: '2025-02-28', amountUsd: 3000, currency: 'USD', invoiceNumber: 'INV-03' }
+    ];
+
+    it('calculates opening balance correctly for a date range', () => {
+      // Prior to 2025-02-01:
+      // INV-01 ($1000) on Jan 10, RCPT-01 ($1000) on Jan 20 => Net balance = $0
+      const stmt = calculateClientStatement({
+        clientName: 'Acme Corp',
+        startDate: '2025-02-01',
+        endDate: '2025-03-31',
+        invoices: testInvoices,
+        paymentsReceived: testPayments
+      });
+
+      expect(stmt.summary.openingBalance).toBe(0);
+      expect(stmt.summary.totalInvoiced).toBe(3700); // INV-02 ($2500) + INV-04 ($1200)
+      expect(stmt.summary.totalReceived).toBe(1500); // RCPT-02 ($1500)
+      // Closing = 0 + 3700 - 1500 = 2200
+      expect(stmt.summary.closingBalance).toBe(2200);
+      expect(stmt.summary.closingBalance).toBe(
+        stmt.summary.openingBalance + stmt.summary.totalInvoiced - stmt.summary.totalReceived
+      );
+    });
+
+    it('handles carry-over unpaid opening balance', () => {
+      // Prior to 2025-02-20:
+      // INV-01 ($1000), RCPT-01 ($1000), INV-02 ($2500) => Net balance = $2500
+      const stmt = calculateClientStatement({
+        clientName: 'Acme Corp',
+        startDate: '2025-02-20',
+        endDate: '2025-03-31',
+        invoices: testInvoices,
+        paymentsReceived: testPayments
+      });
+
+      expect(stmt.summary.openingBalance).toBe(2500);
+      expect(stmt.summary.totalInvoiced).toBe(1200); // INV-04 on March 5
+      expect(stmt.summary.totalReceived).toBe(1500); // RCPT-02 on Feb 25
+      // Closing = 2500 + 1200 - 1500 = 2200
+      expect(stmt.summary.closingBalance).toBe(2200);
+    });
+
+    it('excludes voided invoices and calculates chronological running balance strictly', () => {
+      const stmt = calculateClientStatement({
+        clientName: 'Acme Corp',
+        startDate: '2025-01-01',
+        endDate: '2025-03-31',
+        invoices: testInvoices,
+        paymentsReceived: testPayments
+      });
+
+      // No INV-VOID present in ledger
+      expect(stmt.ledger.some(row => row.ref === 'INV-VOID')).toBe(false);
+
+      // Verify running balance progression
+      // Row 0: Opening Balance ($0)
+      // Row 1: INV-01 debit 1000 -> running 1000
+      // Row 2: RCPT-01 credit 1000 -> running 0
+      // Row 3: INV-02 debit 2500 -> running 2500
+      // Row 4: RCPT-02 credit 1500 -> running 1000
+      // Row 5: INV-04 debit 1200 -> running 2200
+      const nonOpening = stmt.ledger.filter(r => !r.isOpeningBalanceRow);
+      expect(nonOpening[0].runningBalance).toBe(1000);
+      expect(nonOpening[1].runningBalance).toBe(0);
+      expect(nonOpening[2].runningBalance).toBe(2500);
+      expect(nonOpening[3].runningBalance).toBe(1000);
+      expect(nonOpening[4].runningBalance).toBe(2200);
+    });
+
+    it('supports credit notes and adjustments', () => {
+      const adjustments = [
+        {
+          id: 'CN-1',
+          voucherNo: 'CN-2025-001',
+          counterparty: 'Acme Corp',
+          date: '2025-03-08',
+          type: 'Credit Note',
+          amountUsd: 200,
+          status: 'Settled'
+        }
+      ];
+
+      const stmt = calculateClientStatement({
+        clientName: 'Acme Corp',
+        startDate: '2025-01-01',
+        endDate: '2025-03-31',
+        invoices: testInvoices,
+        paymentsReceived: testPayments,
+        adjustments
+      });
+
+      expect(stmt.summary.totalCreditsAdjustments).toBe(200);
+      // Closing = 0 + 4700 (invoiced) - 2500 (received) - 200 (credit note) = 2000
+      expect(stmt.summary.closingBalance).toBe(2000);
+    });
+  });
+});
+
 
 

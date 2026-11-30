@@ -31,8 +31,15 @@ const Dashboard = lazyWithRetry(() => import('./pages/Dashboard'));
 const Employee = lazyWithRetry(() => import('./pages/Employee'));
 const Finance = lazyWithRetry(() => import('./pages/finance/Finance'));
 const ClientSideFinance = lazyWithRetry(() => import('./pages/finance/ClientSideFinance'));
+const ClientInvoicesPage = lazyWithRetry(() => import('./pages/finance/ClientInvoicesPage'));
 const ReceiptsPage = lazyWithRetry(() => import('./pages/finance/ReceiptsPage'));
+const ArAgeingPage = lazyWithRetry(() => import('./pages/finance/ArAgeingPage'));
+const ClientStatementsPage = lazyWithRetry(() => import('./pages/finance/ClientStatementsPage'));
 const SupplierSideFinance = lazyWithRetry(() => import('./pages/finance/SupplierSideFinance'));
+const SupplierInvoicesPage = lazyWithRetry(() => import('./pages/finance/SupplierInvoicesPage'));
+const SupplierPaymentsPage = lazyWithRetry(() => import('./pages/finance/SupplierPaymentsPage'));
+const ApAgeingPage = lazyWithRetry(() => import('./pages/finance/ApAgeingPage'));
+const SupplierStatementsPage = lazyWithRetry(() => import('./pages/finance/SupplierStatementsPage'));
 const CashBookFinance = lazyWithRetry(() => import('./pages/finance/CashBookFinance'));
 const TaxFinance = lazyWithRetry(() => import('./pages/finance/TaxFinance'));
 const CashFlowFinance = lazyWithRetry(() => import('./pages/finance/CashFlowFinance'));
@@ -261,45 +268,66 @@ const App = () => {
                 path="/finance/client-pos"
                 element={<RequireAuth><RequireAdmin><ClientSideFinance fixedTab="POS" /></RequireAdmin></RequireAuth>}
               />
+              {/* 1. Client Invoices */}
               <Route
                 path="/finance/client-invoices"
-                element={<RequireAuth><RequireAdmin><ClientSideFinance fixedTab="INVOICES" /></RequireAdmin></RequireAuth>}
+                element={<RequireAuth><RequireAdmin><ClientInvoicesPage /></RequireAdmin></RequireAuth>}
               />
               <Route
                 path="/finance/invoices"
-                element={<RequireAuth><RequireAdmin><ClientSideFinance fixedTab="INVOICES" /></RequireAdmin></RequireAuth>}
+                element={<RequireAuth><RequireAdmin><ClientInvoicesPage /></RequireAdmin></RequireAuth>}
               />
+
+              {/* 2. Receipts */}
               <Route
                 path="/finance/receipts"
                 element={<RequireAuth><RequireAdmin><ReceiptsPage /></RequireAdmin></RequireAuth>}
               />
+
+              {/* 3. AR Ageing */}
               <Route
                 path="/finance/ar-ageing"
-                element={<RequireAuth><RequireAdmin><ClientSideFinance fixedTab="AGEING" /></RequireAdmin></RequireAuth>}
+                element={<RequireAuth><RequireAdmin><ArAgeingPage /></RequireAdmin></RequireAuth>}
               />
+
+              {/* 4. Client Statements */}
               <Route
                 path="/finance/client-statements"
-                element={<RequireAuth><RequireAdmin><ClientSideFinance fixedTab="STATEMENTS" /></RequireAdmin></RequireAuth>}
+                element={<RequireAuth><RequireAdmin><ClientStatementsPage /></RequireAdmin></RequireAuth>}
               />
+
+              {/* Supplier Side Overview & Procurement POs */}
               <Route
                 path="/finance/supplier"
                 element={<RequireAuth><RequireAdmin><SupplierSideFinance /></RequireAdmin></RequireAuth>}
               />
               <Route
-                path="/finance/supplier-invoices"
-                element={<RequireAuth><RequireAdmin><Navigate to="/finance/supplier?tab=invoices" replace /></RequireAdmin></RequireAuth>}
+                path="/finance/supplier-pos"
+                element={<RequireAuth><RequireAdmin><SupplierSideFinance /></RequireAdmin></RequireAuth>}
               />
+
+              {/* 5. Supplier Invoices (Vendor Bills) */}
+              <Route
+                path="/finance/supplier-invoices"
+                element={<RequireAuth><RequireAdmin><SupplierInvoicesPage /></RequireAdmin></RequireAuth>}
+              />
+
+              {/* 6. Payments (Vendor Disbursements) */}
               <Route
                 path="/finance/payments"
-                element={<RequireAuth><RequireAdmin><Navigate to="/finance/supplier?tab=payments" replace /></RequireAdmin></RequireAuth>}
+                element={<RequireAuth><RequireAdmin><SupplierPaymentsPage /></RequireAdmin></RequireAuth>}
               />
+
+              {/* 7. AP Ageing */}
               <Route
                 path="/finance/ap-ageing"
-                element={<RequireAuth><RequireAdmin><Navigate to="/finance/supplier?tab=ageing" replace /></RequireAdmin></RequireAuth>}
+                element={<RequireAuth><RequireAdmin><ApAgeingPage /></RequireAdmin></RequireAuth>}
               />
+
+              {/* 8. Supplier Statements */}
               <Route
                 path="/finance/supplier-statements"
-                element={<RequireAuth><RequireAdmin><Navigate to="/finance/supplier?tab=statements" replace /></RequireAdmin></RequireAuth>}
+                element={<RequireAuth><RequireAdmin><SupplierStatementsPage /></RequireAdmin></RequireAuth>}
               />
               <Route
                 path="/finance/cash-book"

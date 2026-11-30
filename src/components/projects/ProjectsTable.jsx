@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
+import Skeleton from '../common/Skeleton';
 import { ProjectForm } from '../forms/ProjectForm';
 
 // Helper to format date as MM/DD/YYYY
@@ -1377,8 +1378,8 @@ export const ProjectsTable = ({ projects = [], title = 'Projects' }) => {
             <div className="py-4">
               {aiLoading ? (
                 <div className="py-12 flex flex-col items-center justify-center gap-3">
-                  <div className="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
-                  <p className="text-xs text-indigo-600 font-semibold animate-pulse">Generating milestones & risk analysis...</p>
+                  <Skeleton className="h-8 w-8 rounded-full mx-auto" />
+                  <Skeleton className="h-3 w-48 mx-auto" />
                 </div>
               ) : (
                 <div className="space-y-3">

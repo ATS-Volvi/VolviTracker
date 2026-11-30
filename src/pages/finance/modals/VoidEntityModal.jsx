@@ -20,7 +20,9 @@ export const VoidEntityModal = ({
 
   if (!isOpen || !entity) return null;
 
-  const entityTitle = entityType === 'Invoice'
+  const entityTitle = entityType === 'Receipt'
+    ? entity.receiptNumber || entity.reference || entity.id
+    : entityType === 'Invoice'
     ? entity.invoiceNumber || entity.id
     : (entity.poNumber || entity.id);
 

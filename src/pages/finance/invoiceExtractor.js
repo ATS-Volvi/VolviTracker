@@ -233,7 +233,7 @@ export function extractInvoiceData(rawText, filename = '', contextData = {}) {
 
   // 2. Invoice Number
   const invMatch =
-    text.match(/(?:invoice|inv|facture|tax\s*invoice)[ \t]*(?:number|no|num|#)?[ \t]*[:#\-][ \t]*([A-Z0-9\-_/]+)/i) ||
+    text.match(/(?:invoice|inv|facture|tax\s*invoice)[ \t]*(?:number|no|num|#)?[ \t]*[:#-][ \t]*([A-Z0-9\-_/]+)/i) ||
     text.match(/\b(VOL-(?:EXP|DOM|IMP)-INV-[A-Z0-9\-_]+)\b/i) ||
     text.match(/\b(INV-[A-Z0-9\-_]+)\b/i) ||
     filename.match(/\b(INV[-_0-9A-Za-z]+)\b/i);
@@ -259,7 +259,7 @@ export function extractInvoiceData(rawText, filename = '', contextData = {}) {
     extractedKeys.push('selectedClientPoId');
   } else {
     const poMatch =
-      text.match(/(?:client\s*po|purchase\s*order|po\s*number|po\s*#|linked\s*po|customer\s*po|p\.o\.)[ \t]*(?:number|no|num|#)?[ \t]*[:#\-][ \t]*([A-Z0-9\-_/]+)/i) ||
+      text.match(/(?:client\s*po|purchase\s*order|po\s*number|po\s*#|linked\s*po|customer\s*po|p\.o\.)[ \t]*(?:number|no|num|#)?[ \t]*[:#-][ \t]*([A-Z0-9\-_/]+)/i) ||
       text.match(/\b(VOL-CPO-[A-Z0-9\-_]+)\b/i) ||
       text.match(/\b(PO-[A-Z0-9\-_]+)\b/i);
 
@@ -274,7 +274,7 @@ export function extractInvoiceData(rawText, filename = '', contextData = {}) {
 
   // 4. Invoicing Date
   const dateMatch = text.match(
-    /(?:invoice\s*date|issue\s*date|billing\s*date|invoice\s*dated|dated)[ \t]*[:#\-][ \t]*([0-9]{1,2}[-/\s][A-Za-z]{3,9}[-/\s][0-9]{2,4}|[A-Za-z]{3,9}[-/\s][0-9]{1,2},?[-/\s][0-9]{2,4}|[0-9]{1,4}[-/.][0-9]{1,2}[-/.][0-9]{1,4})/i
+    /(?:invoice\s*date|issue\s*date|billing\s*date|invoice\s*dated|dated)[ \t]*[:#-][ \t]*([0-9]{1,2}[-/\s][A-Za-z]{3,9}[-/\s][0-9]{2,4}|[A-Za-z]{3,9}[-/\s][0-9]{1,2},?[-/\s][0-9]{2,4}|[0-9]{1,4}[-/.][0-9]{1,2}[-/.][0-9]{1,4})/i
   );
   if (dateMatch) {
     const parsed = parseDateToYmd(dateMatch[1]);
@@ -286,7 +286,7 @@ export function extractInvoiceData(rawText, filename = '', contextData = {}) {
 
   // 5. PO Date
   const poDateMatch = text.match(
-    /(?:po\s*date|order\s*date)[ \t]*[:#\-][ \t]*([0-9]{1,2}[-/\s][A-Za-z]{3,9}[-/\s][0-9]{2,4}|[A-Za-z]{3,9}[-/\s][0-9]{1,2},?[-/\s][0-9]{2,4}|[0-9]{1,4}[-/.][0-9]{1,2}[-/.][0-9]{1,4})/i
+    /(?:po\s*date|order\s*date)[ \t]*[:#-][ \t]*([0-9]{1,2}[-/\s][A-Za-z]{3,9}[-/\s][0-9]{2,4}|[A-Za-z]{3,9}[-/\s][0-9]{1,2},?[-/\s][0-9]{2,4}|[0-9]{1,4}[-/.][0-9]{1,2}[-/.][0-9]{1,4})/i
   );
   if (poDateMatch) {
     const parsed = parseDateToYmd(poDateMatch[1]);
@@ -297,7 +297,7 @@ export function extractInvoiceData(rawText, filename = '', contextData = {}) {
   }
 
   // 6. Payment Terms (Net days)
-  const termsMatch = text.match(/(?:payment\s*terms?|terms?)[ \t]*[:#\-][ \t]*(?:net\s*)?(\d{1,3})\s*(?:days)?/i);
+  const termsMatch = text.match(/(?:payment\s*terms?|terms?)[ \t]*[:#-][ \t]*(?:net\s*)?(\d{1,3})\s*(?:days)?/i);
   if (termsMatch) {
     const days = parseInt(termsMatch[1], 10);
     if (!isNaN(days) && days > 0) {
@@ -308,9 +308,9 @@ export function extractInvoiceData(rawText, filename = '', contextData = {}) {
 
   // 7. Total Amount / Invoice Value
   const totalMatches = [
-    text.match(/(?:total\s*amount\s*due|invoice\s*total|total\s*due|grand\s*total|balance\s*due|amount\s*due|net\s*total)[ \t]*[:#\-][ \t]*[$€£₹AED\s]*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/i),
-    text.match(/(?:total|amount)[ \t]*[:#\-][ \t]*[$€£₹AED\s]*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/i),
-    text.match(/(?:subtotal|sub-total)[ \t]*[:#\-][ \t]*[$€£₹AED\s]*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/i)
+    text.match(/(?:total\s*amount\s*due|invoice\s*total|total\s*due|grand\s*total|balance\s*due|amount\s*due|net\s*total)[ \t]*[:#-][ \t]*[$€£₹AED\s]*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/i),
+    text.match(/(?:total|amount)[ \t]*[:#-][ \t]*[$€£₹AED\s]*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/i),
+    text.match(/(?:subtotal|sub-total)[ \t]*[:#-][ \t]*[$€£₹AED\s]*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/i)
   ];
   const foundTotal = totalMatches.find(Boolean);
   if (foundTotal) {
@@ -325,7 +325,7 @@ export function extractInvoiceData(rawText, filename = '', contextData = {}) {
   // 8. PO Value
   if (!result.poValue) {
     const poValMatch = text.match(
-      /(?:po\s*amount|po\s*value|purchase\s*order\s*amount)[ \t]*[:#\-][ \t]*[$€£₹AED\s]*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/i
+      /(?:po\s*amount|po\s*value|purchase\s*order\s*amount)[ \t]*[:#-][ \t]*[$€£₹AED\s]*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/i
     );
     if (poValMatch) {
       const cleanNum = parseFloat(poValMatch[1].replace(/,/g, ''));
@@ -349,7 +349,7 @@ export function extractInvoiceData(rawText, filename = '', contextData = {}) {
       if (matchedClient.country) result.clientLocation = matchedClient.country;
       extractedKeys.push('clientName');
     } else {
-      const billToMatch = text.match(/(?:billed?\s*to|client(?:\s*name)?|customer(?:\s*name)?|invoiced\s*to)[ \t]*[:#\-][ \t]*([^\n\r,]+)/i);
+      const billToMatch = text.match(/(?:billed?\s*to|client(?:\s*name)?|customer(?:\s*name)?|invoiced\s*to)[ \t]*[:#-][ \t]*([^\n\r,]+)/i);
       if (billToMatch) {
         const line = billToMatch[1].trim();
         if (line.length >= 2 && !/^(address|email|phone|date|invoice)$/i.test(line)) {
@@ -396,7 +396,7 @@ export function extractInvoiceData(rawText, filename = '', contextData = {}) {
   }
 
   // 13. Milestone / Deliverable
-  const msMatch = text.match(/(?:milestone|deliverable|scope\s*of\s*work)[ \t]*[:#\-][ \t]*([^\n\r]+)/i);
+  const msMatch = text.match(/(?:milestone|deliverable|scope\s*of\s*work)[ \t]*[:#-][ \t]*([^\n\r]+)/i);
   if (msMatch) {
     const val = msMatch[1].trim();
     if (val.length >= 3) {
@@ -406,7 +406,7 @@ export function extractInvoiceData(rawText, filename = '', contextData = {}) {
   }
 
   // 14. Notes
-  const notesMatch = text.match(/(?:notes?|remarks?|payment\s*instructions?)[ \t]*[:#\-][ \t]*([^\n\r]+)/i);
+  const notesMatch = text.match(/(?:notes?|remarks?|payment\s*instructions?)[ \t]*[:#-][ \t]*([^\n\r]+)/i);
   if (notesMatch) {
     result.notes = notesMatch[1].trim();
     extractedKeys.push('notes');

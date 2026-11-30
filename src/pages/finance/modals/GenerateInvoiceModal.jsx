@@ -161,9 +161,6 @@ const GenerateInvoiceModal = ({
       if (locationDropdownRef.current && !locationDropdownRef.current.contains(e.target)) {
         setLocationOpen(false);
       }
-      if (projectDropdownRef.current && !projectDropdownRef.current.contains(e.target)) {
-        setProjectDropdownOpen(false);
-      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -493,7 +490,7 @@ const GenerateInvoiceModal = ({
           setNotes(extracted.notes);
         }
         if (extracted.selectedProject) {
-          setSelectedProject(extracted.selectedProject);
+          setSelectedProjects([extracted.selectedProject]);
         }
 
         setExtractionBanner({

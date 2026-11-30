@@ -134,6 +134,38 @@ export const toSupplierPoDto = (row) => row ? ({
   items: safeJson(row.items, [])
 }) : null;
 
+export const toSupplierInvoiceDto = (row) => row ? ({
+  id: row.id,
+  invoiceNumber: row.invoice_number,
+  supplierReference: row.supplier_reference || '',
+  supplierPoId: row.supplier_po_id || '',
+  supplierPoNumber: row.supplier_po_number || '',
+  supplierName: row.supplier_name || '',
+  issueDate: row.issue_date || '',
+  dueDate: row.due_date || '',
+  paymentTerms: row.payment_terms || 'Net 30',
+  amountNative: toNum(row.amount_native),
+  currency: row.currency || 'USD',
+  exchangeRate: toNum(row.exchange_rate, 1.0),
+  amountUsd: toNum(row.amount_usd),
+  taxPercent: toNum(row.tax_percent),
+  paidUsd: toNum(row.paid_usd),
+  balanceUsd: toNum(row.balance_usd),
+  status: row.status || 'Unpaid',
+  matchStatus: row.match_status || 'Pending',
+  milestoneOrItem: row.milestone_or_item || '',
+  lineItems: safeJson(row.line_items, []),
+  attachmentUrl: row.attachment_url || '',
+  notes: row.notes || '',
+  rejectionReason: row.rejection_reason || '',
+  rejectedAt: row.rejected_at ? new Date(row.rejected_at).toISOString() : '',
+  rejectedBy: row.rejected_by || '',
+  voidReason: row.void_reason || '',
+  voidedAt: row.voided_at ? new Date(row.voided_at).toISOString() : '',
+  voidedBy: row.voided_by || '',
+  isVoid: row.status === 'Void'
+}) : null;
+
 export const toAuditLogDto = (row) => row ? ({
   id: row.id,
   userEmail: row.user_email || '',
@@ -154,28 +186,82 @@ export const toLockedPeriodDto = (row) => row ? ({
   reason: row.reason || ''
 }) : null;
 
-export const toPaymentReceivedDto = (row) => row ? ({
-  id: row.id,
-  date: row.date || '',
-  clientName: row.client_name || '',
-  invoiceNumber: row.invoice_number || '',
-  linkedPo: row.linked_po || '',
-  amountNative: toNum(row.amount_native),
-  currency: row.currency || 'USD',
-  exchangeRate: toNum(row.exchange_rate, 1.0),
-  amountUsd: toNum(row.amount_usd),
-  mode: row.mode || '',
-  reference: row.reference || '',
-  status: row.status || 'Settled',
-  notes: row.notes || '',
-  accountId: row.account_id || ''
-}) : null;
+export const toPaymentReceivedDto = (row) => {
+  if (!row) return null;
+  const rawAlloc = row.allocations;
+  let allocations = [];
+  if (Array.isArray(rawAlloc)) {
+    allocations = rawAlloc;
+  } else if (typeof rawAlloc === 'string' && rawAlloc.trim()) {
+    try { allocations = JSON.parse(rawAlloc); } catch { allocations = []; }
+  } else if (row.invoice_number) {
+    // Legacy fallback: single invoice allocation
+    allocations = [{
+      id: `ALC-${row.id}`,
+      receiptId: row.id,
+      invoiceNumber: row.invoice_number,
+      allocatedAmountNative: toNum(row.amount_native),
+      allocatedAmountUsd: toNum(row.amount_usd),
+      currency: row.currency || 'USD',
+      exchangeRate: toNum(row.exchange_rate, 1.0)
+    }];
+  }
+
+  const amtNative = toNum(row.amount_native);
+  const amtUsd = toNum(row.amount_usd);
+  const allocNative = row.allocated_amount_native !== undefined && row.allocated_amount_native !== null && row.allocated_amount_native !== ''
+    ? toNum(row.allocated_amount_native)
+    : (allocations.reduce((s, a) => s + toNum(a.allocatedAmountNative || a.amountNative), 0));
+  const allocUsd = row.allocated_amount_usd !== undefined && row.allocated_amount_usd !== null && row.allocated_amount_usd !== ''
+    ? toNum(row.allocated_amount_usd)
+    : (allocations.reduce((s, a) => s + toNum(a.allocatedAmountUsd || a.amountUsd), 0));
+  const unallocNative = row.unallocated_amount_native !== undefined && row.unallocated_amount_native !== null && row.unallocated_amount_native !== ''
+    ? toNum(row.unallocated_amount_native)
+    : Math.max(0, amtNative - allocNative);
+  const unallocUsd = row.unallocated_amount_usd !== undefined && row.unallocated_amount_usd !== null && row.unallocated_amount_usd !== ''
+    ? toNum(row.unallocated_amount_usd)
+    : Math.max(0, amtUsd - allocUsd);
+
+  const status = row.status === 'Void' || row.voided_at
+    ? 'Void'
+    : (row.status || (unallocNative > 0.01 && allocNative > 0.01 ? 'Partially Allocated' : unallocNative > 0.01 ? 'Unallocated' : 'Allocated'));
+
+  return {
+    id: row.id,
+    receiptNumber: row.receipt_number || row.id,
+    date: row.date || '',
+    clientName: row.client_name || '',
+    clientId: row.client_id || '',
+    invoiceNumber: row.invoice_number || (allocations.map(a => a.invoiceNumber).filter(Boolean).join(', ')),
+    linkedPo: row.linked_po || '',
+    amountNative: amtNative,
+    currency: row.currency || 'USD',
+    exchangeRate: toNum(row.exchange_rate, 1.0),
+    amountUsd: amtUsd,
+    allocatedAmountNative: allocNative,
+    allocatedAmountUsd: allocUsd,
+    unallocatedAmountNative: unallocNative,
+    unallocatedAmountUsd: unallocUsd,
+    allocations,
+    mode: row.mode || '',
+    reference: row.reference || '',
+    status,
+    notes: row.notes || '',
+    accountId: row.account_id || '',
+    voidReason: row.void_reason || '',
+    voidedAt: row.voided_at || null,
+    voidedBy: row.voided_by || '',
+    isVoid: status === 'Void'
+  };
+};
 
 export const toPaymentMadeDto = (row) => row ? ({
   id: row.id,
   date: row.date || '',
   supplierName: row.supplier_name || '',
   supplierPoNumber: row.supplier_po_number || '',
+  supplierInvoiceNumber: row.supplier_invoice_number || '',
+  supplierInvoiceId: row.supplier_invoice_id || '',
   amountNative: toNum(row.amount_native),
   currency: row.currency || 'USD',
   exchangeRate: toNum(row.exchange_rate, 1.0),
@@ -183,8 +269,24 @@ export const toPaymentMadeDto = (row) => row ? ({
   mode: row.mode || '',
   reference: row.reference || '',
   status: row.status || 'Paid',
+  approvalStatus: row.approval_status || 'Approved',
+  scheduledDate: row.scheduled_date || '',
+  allocatedAmountNative: toNum(row.allocated_amount_native),
+  allocatedAmountUsd: toNum(row.allocated_amount_usd),
+  unallocatedAmountNative: toNum(row.unallocated_amount_native),
+  unallocatedAmountUsd: toNum(row.unallocated_amount_usd),
+  allocations: safeJson(row.allocations, []),
+  rejectionReason: row.rejection_reason || '',
+  rejectedAt: row.rejected_at ? new Date(row.rejected_at).toISOString() : '',
+  rejectedBy: row.rejected_by || '',
+  approvedAt: row.approved_at ? new Date(row.approved_at).toISOString() : '',
+  approvedBy: row.approved_by || '',
+  voidReason: row.void_reason || '',
+  voidedAt: row.voided_at ? new Date(row.voided_at).toISOString() : '',
+  voidedBy: row.voided_by || '',
   notes: row.notes || '',
-  accountId: row.account_id || ''
+  accountId: row.account_id || '',
+  isVoid: row.status === 'Void' || row.status === 'Reversed'
 }) : null;
 
 export const toCashAccountDto = (row) => row ? ({
@@ -983,6 +1085,193 @@ export async function initDb() {
       await sql`ALTER TABLE supplier_pos ADD COLUMN IF NOT EXISTS void_reason TEXT DEFAULT '';`;
       await sql`ALTER TABLE supplier_pos ADD COLUMN IF NOT EXISTS voided_at TIMESTAMPTZ;`;
       await sql`ALTER TABLE supplier_pos ADD COLUMN IF NOT EXISTS voided_by TEXT DEFAULT '';`;
+
+      // Supplier Invoices & AP settlements
+      await sql`ALTER TABLE payments_made ADD COLUMN IF NOT EXISTS supplier_invoice_number TEXT DEFAULT '';`;
+      await sql`ALTER TABLE payments_made ADD COLUMN IF NOT EXISTS supplier_invoice_id VARCHAR(100) DEFAULT '';`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS supplier_invoices (
+          id VARCHAR(100) PRIMARY KEY,
+          invoice_number TEXT NOT NULL,
+          supplier_reference TEXT DEFAULT '',
+          supplier_po_id VARCHAR(100),
+          supplier_po_number TEXT DEFAULT '',
+          supplier_name TEXT NOT NULL,
+          issue_date TEXT DEFAULT '',
+          due_date TEXT DEFAULT '',
+          payment_terms TEXT DEFAULT 'Net 30',
+          amount_native NUMERIC(18,2) DEFAULT 0,
+          currency VARCHAR(10) DEFAULT 'USD',
+          exchange_rate NUMERIC(18,4) DEFAULT 1.0,
+          amount_usd NUMERIC(18,2) DEFAULT 0,
+          tax_percent NUMERIC(18,2) DEFAULT 0,
+          paid_usd NUMERIC(18,2) DEFAULT 0,
+          balance_usd NUMERIC(18,2) DEFAULT 0,
+          status VARCHAR(50) DEFAULT 'Unpaid',
+          match_status VARCHAR(50) DEFAULT 'Pending',
+          milestone_or_item TEXT DEFAULT '',
+          line_items JSONB DEFAULT '[]'::jsonb,
+          attachment_url TEXT DEFAULT '',
+          notes TEXT DEFAULT '',
+          rejection_reason TEXT DEFAULT '',
+          rejected_at TIMESTAMPTZ,
+          rejected_by TEXT DEFAULT '',
+          void_reason TEXT DEFAULT '',
+          voided_at TIMESTAMPTZ,
+          voided_by TEXT DEFAULT '',
+          created_at TIMESTAMPTZ DEFAULT NOW(),
+          updated_at TIMESTAMPTZ DEFAULT NOW()
+        );
+      `;
+      await sql`ALTER TABLE supplier_invoices ADD COLUMN IF NOT EXISTS supplier_reference TEXT DEFAULT '';`;
+      await sql`ALTER TABLE supplier_invoices ADD COLUMN IF NOT EXISTS payment_terms TEXT DEFAULT 'Net 30';`;
+      await sql`ALTER TABLE supplier_invoices ADD COLUMN IF NOT EXISTS line_items JSONB DEFAULT '[]'::jsonb;`;
+      await sql`ALTER TABLE supplier_invoices ADD COLUMN IF NOT EXISTS attachment_url TEXT DEFAULT '';`;
+      await sql`ALTER TABLE supplier_invoices ADD COLUMN IF NOT EXISTS rejection_reason TEXT DEFAULT '';`;
+      await sql`ALTER TABLE supplier_invoices ADD COLUMN IF NOT EXISTS rejected_at TIMESTAMPTZ;`;
+      await sql`ALTER TABLE supplier_invoices ADD COLUMN IF NOT EXISTS rejected_by TEXT DEFAULT '';`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_supplier_invoices_supplier ON supplier_invoices(supplier_name);`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_supplier_invoices_po ON supplier_invoices(supplier_po_number);`;
+
+      const sinvCount = await sql`SELECT COUNT(*)::int as count FROM supplier_invoices;`;
+      if (sinvCount[0]?.count === 0 && seedFinance.INITIAL_SUPPLIER_INVOICES) {
+        for (const sinv of seedFinance.INITIAL_SUPPLIER_INVOICES) {
+          await sql`
+            INSERT INTO supplier_invoices (
+              id, invoice_number, supplier_po_id, supplier_po_number, supplier_name,
+              issue_date, due_date, amount_native, currency, exchange_rate, amount_usd,
+              tax_percent, paid_usd, balance_usd, status, match_status, milestone_or_item, notes
+            ) VALUES (
+              ${sinv.id}, ${sinv.invoiceNumber}, ${sinv.supplierPoId || ''}, ${sinv.supplierPoNumber || ''},
+              ${sinv.supplierName}, ${sinv.issueDate || ''}, ${sinv.dueDate || ''}, ${sinv.amountNative || 0},
+              ${sinv.currency || 'USD'}, ${sinv.exchangeRate || 1.0}, ${sinv.amountUsd || 0},
+              ${sinv.taxPercent || 0}, ${sinv.paidUsd || 0}, ${sinv.balanceUsd || 0},
+              ${sinv.status || 'Unpaid'}, ${sinv.matchStatus || 'Pending'}, ${sinv.milestoneOrItem || ''}, ${sinv.notes || ''}
+            ) ON CONFLICT (id) DO NOTHING;
+          `;
+        }
+      }
+
+      // 24. Receipt Allocations & AR Collections Multi-Invoice Lifecycle
+      await sql`ALTER TABLE payments_received ADD COLUMN IF NOT EXISTS receipt_number TEXT DEFAULT '';`;
+      await sql`ALTER TABLE payments_received ADD COLUMN IF NOT EXISTS client_id VARCHAR(100) DEFAULT '';`;
+      await sql`ALTER TABLE payments_received ADD COLUMN IF NOT EXISTS allocated_amount_native NUMERIC(18,2) DEFAULT 0;`;
+      await sql`ALTER TABLE payments_received ADD COLUMN IF NOT EXISTS allocated_amount_usd NUMERIC(18,2) DEFAULT 0;`;
+      await sql`ALTER TABLE payments_received ADD COLUMN IF NOT EXISTS unallocated_amount_native NUMERIC(18,2) DEFAULT 0;`;
+      await sql`ALTER TABLE payments_received ADD COLUMN IF NOT EXISTS unallocated_amount_usd NUMERIC(18,2) DEFAULT 0;`;
+      await sql`ALTER TABLE payments_received ADD COLUMN IF NOT EXISTS allocations JSONB DEFAULT '[]'::jsonb;`;
+      await sql`ALTER TABLE payments_received ADD COLUMN IF NOT EXISTS void_reason TEXT DEFAULT '';`;
+      await sql`ALTER TABLE payments_received ADD COLUMN IF NOT EXISTS voided_at TIMESTAMPTZ;`;
+      await sql`ALTER TABLE payments_received ADD COLUMN IF NOT EXISTS voided_by TEXT DEFAULT '';`;
+
+      // 25. Payments Made / AP Supplier Disbursements Approval Lifecycle & Multi-Bill Allocations
+      await sql`ALTER TABLE payments_made ADD COLUMN IF NOT EXISTS approval_status VARCHAR(50) DEFAULT 'Approved';`;
+      await sql`ALTER TABLE payments_made ADD COLUMN IF NOT EXISTS scheduled_date TEXT DEFAULT '';`;
+      await sql`ALTER TABLE payments_made ADD COLUMN IF NOT EXISTS allocated_amount_native NUMERIC(18,2) DEFAULT 0;`;
+      await sql`ALTER TABLE payments_made ADD COLUMN IF NOT EXISTS allocated_amount_usd NUMERIC(18,2) DEFAULT 0;`;
+      await sql`ALTER TABLE payments_made ADD COLUMN IF NOT EXISTS unallocated_amount_native NUMERIC(18,2) DEFAULT 0;`;
+      await sql`ALTER TABLE payments_made ADD COLUMN IF NOT EXISTS unallocated_amount_usd NUMERIC(18,2) DEFAULT 0;`;
+      await sql`ALTER TABLE payments_made ADD COLUMN IF NOT EXISTS allocations JSONB DEFAULT '[]'::jsonb;`;
+      await sql`ALTER TABLE payments_made ADD COLUMN IF NOT EXISTS rejection_reason TEXT DEFAULT '';`;
+      await sql`ALTER TABLE payments_made ADD COLUMN IF NOT EXISTS rejected_at TIMESTAMPTZ;`;
+      await sql`ALTER TABLE payments_made ADD COLUMN IF NOT EXISTS rejected_by TEXT DEFAULT '';`;
+      await sql`ALTER TABLE payments_made ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ;`;
+      await sql`ALTER TABLE payments_made ADD COLUMN IF NOT EXISTS approved_by TEXT DEFAULT '';`;
+      await sql`ALTER TABLE payments_made ADD COLUMN IF NOT EXISTS void_reason TEXT DEFAULT '';`;
+      await sql`ALTER TABLE payments_made ADD COLUMN IF NOT EXISTS voided_at TIMESTAMPTZ;`;
+      await sql`ALTER TABLE payments_made ADD COLUMN IF NOT EXISTS voided_by TEXT DEFAULT '';`;
+
+      // Backfill migration for existing payments_made records
+      await sql`
+        UPDATE payments_made
+        SET 
+          allocated_amount_native = amount_native,
+          allocated_amount_usd = amount_usd,
+          unallocated_amount_native = 0,
+          unallocated_amount_usd = 0,
+          approval_status = COALESCE(NULLIF(approval_status, ''), 'Approved'),
+          allocations = CASE 
+            WHEN supplier_invoice_number != '' AND (allocations IS NULL OR jsonb_array_length(allocations) = 0) THEN
+              jsonb_build_array(
+                jsonb_build_object(
+                  'invoiceNumber', supplier_invoice_number,
+                  'invoiceId', supplier_invoice_id,
+                  'allocatedAmountNative', amount_native,
+                  'allocatedAmountUsd', amount_usd,
+                  'currency', currency,
+                  'exchangeRate', exchange_rate
+                )
+              )
+            ELSE COALESCE(allocations, '[]'::jsonb)
+          END
+        WHERE allocations IS NULL OR jsonb_array_length(allocations) = 0;
+      `;
+
+      await sql`
+        CREATE TABLE IF NOT EXISTS receipt_allocations (
+          id VARCHAR(100) PRIMARY KEY,
+          receipt_id VARCHAR(100) NOT NULL,
+          invoice_id VARCHAR(100) DEFAULT '',
+          invoice_number VARCHAR(100) NOT NULL,
+          client_name TEXT DEFAULT '',
+          allocated_amount_native NUMERIC(18,2) NOT NULL,
+          currency VARCHAR(10) DEFAULT 'USD',
+          exchange_rate NUMERIC(18,4) DEFAULT 1.0,
+          allocated_amount_usd NUMERIC(18,2) NOT NULL,
+          allocation_date TEXT DEFAULT '',
+          notes TEXT DEFAULT '',
+          created_at TIMESTAMPTZ DEFAULT NOW(),
+          updated_at TIMESTAMPTZ DEFAULT NOW()
+        );
+      `;
+      await sql`CREATE INDEX IF NOT EXISTS idx_receipt_allocations_receipt ON receipt_allocations(receipt_id);`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_receipt_allocations_invoice ON receipt_allocations(invoice_number);`;
+
+      // Backfill migration for existing payments_received records to ensure full backward compatibility
+      await sql`
+        UPDATE payments_received
+        SET
+          receipt_number = COALESCE(NULLIF(receipt_number, ''), id),
+          allocated_amount_native = amount_native,
+          allocated_amount_usd = amount_usd,
+          unallocated_amount_native = 0,
+          unallocated_amount_usd = 0,
+          allocations = jsonb_build_array(
+            jsonb_build_object(
+              'id', 'ALC-' || id,
+              'receiptId', id,
+              'invoiceNumber', invoice_number,
+              'allocatedAmountNative', amount_native,
+              'allocatedAmountUsd', amount_usd,
+              'currency', currency,
+              'exchangeRate', exchange_rate
+            )
+          )
+        WHERE (allocations IS NULL OR allocations = '[]'::jsonb) AND invoice_number != '' AND invoice_number IS NOT NULL;
+      `;
+
+      await sql`
+        UPDATE payments_received
+        SET
+          receipt_number = COALESCE(NULLIF(receipt_number, ''), id),
+          allocated_amount_native = 0,
+          allocated_amount_usd = 0,
+          unallocated_amount_native = amount_native,
+          unallocated_amount_usd = amount_usd,
+          status = 'Unallocated'
+        WHERE (allocations IS NULL OR allocations = '[]'::jsonb) AND (invoice_number = '' OR invoice_number IS NULL);
+      `;
+
+      await sql`
+        INSERT INTO receipt_allocations (
+          id, receipt_id, invoice_number, client_name, allocated_amount_native, currency, exchange_rate, allocated_amount_usd, allocation_date
+        )
+        SELECT
+          'ALC-' || id, id, invoice_number, client_name, amount_native, currency, exchange_rate, amount_usd, date
+        FROM payments_received
+        WHERE invoice_number != '' AND invoice_number IS NOT NULL
+        ON CONFLICT (id) DO NOTHING;
+      `;
     } catch (migErr) {
       console.warn('[DB] Schema migration notice:', migErr?.message || migErr);
     }
@@ -2012,7 +2301,8 @@ export async function getFinanceSuiteData() {
     cashTxnRows,
     masterDirRows,
     vaultRows,
-    lockedPeriodsRows
+    lockedPeriodsRows,
+    supplierInvoicesRows
   ] = await Promise.all([
     sql`SELECT * FROM exchange_rates ORDER BY currency ASC`,
     sql`SELECT * FROM finance_projects ORDER BY created_at ASC`,
@@ -2025,7 +2315,8 @@ export async function getFinanceSuiteData() {
     sql`SELECT * FROM cash_transactions ORDER BY created_at ASC`,
     sql`SELECT * FROM master_directory ORDER BY created_at ASC`,
     sql`SELECT * FROM document_vault ORDER BY created_at ASC`,
-    sql`SELECT * FROM finance_locked_periods ORDER BY period DESC`
+    sql`SELECT * FROM finance_locked_periods ORDER BY period DESC`,
+    sql`SELECT * FROM supplier_invoices ORDER BY created_at ASC`
   ]);
 
   const exchangeRates = {};
@@ -2052,6 +2343,7 @@ export async function getFinanceSuiteData() {
     clientPos: clientPosRows.map(toClientPoDto),
     invoices: invoicesRows.map(toInvoiceDto),
     supplierPos: supplierPosRows.map(toSupplierPoDto),
+    supplierInvoices: (supplierInvoicesRows || []).map(toSupplierInvoiceDto),
     paymentsReceived: pmtRcvRows.map(toPaymentReceivedDto),
     paymentsMade: pmtMadeRows.map(toPaymentMadeDto),
     cashAccounts: cashAccRows.map(toCashAccountDto),
@@ -2784,6 +3076,273 @@ export async function deleteSupplierPo(id, user = null) {
   return true;
 }
 
+// 5B. SUPPLIER INVOICES (BILLS)
+export async function getSupplierInvoices() {
+  await initDb();
+  const rows = await sql`SELECT * FROM supplier_invoices ORDER BY created_at ASC`;
+  return rows.map(toSupplierInvoiceDto);
+}
+
+export async function createSupplierInvoice(data, user = null) {
+  await initDb();
+  const id = data.id || `SINV-${Date.now().toString(36).toUpperCase()}`;
+  const invNumber = data.invoiceNumber || `BILL-${Date.now().toString().slice(-6)}`;
+  const amtNative = toNum(data.amountNative);
+  const curr = data.currency || 'USD';
+  const exRate = toNum(data.exchangeRate, 1.0);
+  const amtUsd = data.amountUsd !== undefined ? toNum(data.amountUsd) : (exRate > 0 ? amtNative / exRate : amtNative);
+  const paidUsd = toNum(data.paidUsd, 0);
+  const balUsd = data.balanceUsd !== undefined ? toNum(data.balanceUsd) : Math.max(0, amtUsd - paidUsd);
+  const status = data.status || (paidUsd >= amtUsd && amtUsd > 0 ? 'Paid' : (paidUsd > 0 ? 'Partially Paid' : 'Unpaid'));
+
+  await sql`
+    INSERT INTO supplier_invoices (
+      id, invoice_number, supplier_reference, supplier_po_id, supplier_po_number, supplier_name,
+      issue_date, due_date, payment_terms, amount_native, currency, exchange_rate, amount_usd,
+      tax_percent, paid_usd, balance_usd, status, match_status, milestone_or_item,
+      line_items, attachment_url, notes, created_at, updated_at
+    ) VALUES (
+      ${id}, ${invNumber}, ${data.supplierReference || ''}, ${data.supplierPoId || ''}, ${data.supplierPoNumber || ''},
+      ${data.supplierName || ''}, ${data.issueDate || ''}, ${data.dueDate || ''}, ${data.paymentTerms || 'Net 30'},
+      ${amtNative}, ${curr}, ${exRate}, ${amtUsd},
+      ${toNum(data.taxPercent)}, ${paidUsd}, ${balUsd},
+      ${status}, ${data.matchStatus || 'Pending'}, ${data.milestoneOrItem || ''},
+      ${JSON.stringify(data.lineItems || [])}::jsonb, ${data.attachmentUrl || ''},
+      ${data.notes || ''}, NOW(), NOW()
+    )
+    ON CONFLICT (id) DO UPDATE SET
+      invoice_number = EXCLUDED.invoice_number,
+      supplier_reference = EXCLUDED.supplier_reference,
+      supplier_po_id = EXCLUDED.supplier_po_id,
+      supplier_po_number = EXCLUDED.supplier_po_number,
+      supplier_name = EXCLUDED.supplier_name,
+      issue_date = EXCLUDED.issue_date,
+      due_date = EXCLUDED.due_date,
+      payment_terms = EXCLUDED.payment_terms,
+      amount_native = EXCLUDED.amount_native,
+      currency = EXCLUDED.currency,
+      exchange_rate = EXCLUDED.exchange_rate,
+      amount_usd = EXCLUDED.amount_usd,
+      tax_percent = EXCLUDED.tax_percent,
+      paid_usd = EXCLUDED.paid_usd,
+      balance_usd = EXCLUDED.balance_usd,
+      status = EXCLUDED.status,
+      match_status = EXCLUDED.match_status,
+      milestone_or_item = EXCLUDED.milestone_or_item,
+      line_items = EXCLUDED.line_items,
+      attachment_url = EXCLUDED.attachment_url,
+      notes = EXCLUDED.notes,
+      updated_at = NOW();
+  `;
+
+  if (data.supplierPoNumber || data.supplierPoId) {
+    try {
+      const allBills = await sql`
+        SELECT COALESCE(SUM(amount_usd), 0) as total_billed
+        FROM supplier_invoices
+        WHERE (supplier_po_number = ${data.supplierPoNumber} OR supplier_po_id = ${data.supplierPoId})
+          AND status != 'Void'
+      `;
+      const totalBilled = toNum(allBills[0]?.total_billed);
+      if (data.supplierPoId) {
+        await sql`UPDATE supplier_pos SET billed_usd = ${totalBilled}, updated_at = NOW() WHERE id = ${data.supplierPoId};`;
+      } else {
+        await sql`UPDATE supplier_pos SET billed_usd = ${totalBilled}, updated_at = NOW() WHERE po_number = ${data.supplierPoNumber};`;
+      }
+    } catch {}
+  }
+
+  const res = await sql`SELECT * FROM supplier_invoices WHERE id = ${id}`;
+  const dto = toSupplierInvoiceDto(res[0]);
+
+  if (user) {
+    await recordFinanceAuditLog({
+      userEmail: user.email,
+      userName: user.fullName || user.email,
+      action: 'CREATE',
+      entityType: 'Supplier Invoice',
+      entityId: id,
+      oldValues: null,
+      newValues: dto
+    });
+  }
+
+  return dto;
+}
+
+export async function updateSupplierInvoice(id, updates, user = null) {
+  await initDb();
+  const existing = await sql`SELECT * FROM supplier_invoices WHERE id = ${id}`;
+  if (existing.length === 0) return createSupplierInvoice({ id, ...updates }, user);
+  const cur = existing[0];
+
+  const invoiceNumber = updates.invoiceNumber !== undefined ? updates.invoiceNumber : cur.invoice_number;
+  const supplierReference = updates.supplierReference !== undefined ? updates.supplierReference : cur.supplier_reference;
+  const supplierPoId = updates.supplierPoId !== undefined ? updates.supplierPoId : cur.supplier_po_id;
+  const supplierPoNumber = updates.supplierPoNumber !== undefined ? updates.supplierPoNumber : cur.supplier_po_number;
+  const supplierName = updates.supplierName !== undefined ? updates.supplierName : cur.supplier_name;
+  const issueDate = updates.issueDate !== undefined ? updates.issueDate : cur.issue_date;
+  const dueDate = updates.dueDate !== undefined ? updates.dueDate : cur.due_date;
+  const paymentTerms = updates.paymentTerms !== undefined ? updates.paymentTerms : cur.payment_terms;
+  const amountNative = updates.amountNative !== undefined ? toNum(updates.amountNative) : toNum(cur.amount_native);
+  const currency = updates.currency !== undefined ? updates.currency : cur.currency;
+  const exchangeRate = updates.exchangeRate !== undefined ? toNum(updates.exchangeRate) : toNum(cur.exchange_rate, 1.0);
+  const amountUsd = updates.amountUsd !== undefined ? toNum(updates.amountUsd) : (exchangeRate > 0 ? amountNative / exchangeRate : amountNative);
+  const taxPercent = updates.taxPercent !== undefined ? toNum(updates.taxPercent) : toNum(cur.tax_percent);
+  const paidUsd = updates.paidUsd !== undefined ? toNum(updates.paidUsd) : toNum(cur.paid_usd);
+  const balanceUsd = updates.balanceUsd !== undefined ? toNum(updates.balanceUsd) : Math.max(0, amountUsd - paidUsd);
+  const status = updates.status !== undefined ? updates.status : cur.status;
+  const matchStatus = updates.matchStatus !== undefined ? updates.matchStatus : cur.match_status;
+  const milestoneOrItem = updates.milestoneOrItem !== undefined ? updates.milestoneOrItem : cur.milestone_or_item;
+  const lineItems = updates.lineItems !== undefined ? JSON.stringify(updates.lineItems) : JSON.stringify(safeJson(cur.line_items, []));
+  const attachmentUrl = updates.attachmentUrl !== undefined ? updates.attachmentUrl : cur.attachment_url;
+  const notes = updates.notes !== undefined ? updates.notes : cur.notes;
+
+  await sql`
+    UPDATE supplier_invoices SET
+      invoice_number = ${invoiceNumber},
+      supplier_reference = ${supplierReference},
+      supplier_po_id = ${supplierPoId},
+      supplier_po_number = ${supplierPoNumber},
+      supplier_name = ${supplierName},
+      issue_date = ${issueDate},
+      due_date = ${dueDate},
+      payment_terms = ${paymentTerms},
+      amount_native = ${amountNative},
+      currency = ${currency},
+      exchange_rate = ${exchangeRate},
+      amount_usd = ${amountUsd},
+      tax_percent = ${taxPercent},
+      paid_usd = ${paidUsd},
+      balance_usd = ${balanceUsd},
+      status = ${status},
+      match_status = ${matchStatus},
+      milestone_or_item = ${milestoneOrItem},
+      line_items = ${lineItems}::jsonb,
+      attachment_url = ${attachmentUrl},
+      notes = ${notes},
+      updated_at = NOW()
+    WHERE id = ${id}
+  `;
+
+  const res = await sql`SELECT * FROM supplier_invoices WHERE id = ${id}`;
+  const dto = toSupplierInvoiceDto(res[0]);
+
+  if (user) {
+    await recordFinanceAuditLog({
+      userEmail: user.email,
+      userName: user.fullName || user.email,
+      action: 'EDIT',
+      entityType: 'Supplier Invoice',
+      entityId: id,
+      oldValues: toSupplierInvoiceDto(cur),
+      newValues: dto
+    });
+  }
+
+  return dto;
+}
+
+export async function rejectSupplierInvoice(id, reason, user = null) {
+  await initDb();
+  if (!reason || !reason.trim()) {
+    throw new Error('A rejection reason is required to reject a Supplier Invoice.');
+  }
+  const existing = await sql`SELECT * FROM supplier_invoices WHERE id = ${id}`;
+  if (existing.length === 0) throw new Error('Supplier Invoice not found');
+  const cur = existing[0];
+
+  await sql`
+    UPDATE supplier_invoices SET
+      status = 'Rejected',
+      match_status = 'Rejected',
+      rejection_reason = ${reason.trim()},
+      rejected_at = NOW(),
+      rejected_by = ${user?.email || 'Admin'},
+      updated_at = NOW()
+    WHERE id = ${id}
+  `;
+
+  const updated = await sql`SELECT * FROM supplier_invoices WHERE id = ${id}`;
+  const dto = toSupplierInvoiceDto(updated[0]);
+
+  if (user) {
+    await recordFinanceAuditLog({
+      userEmail: user.email,
+      userName: user.fullName || user.email,
+      action: 'REJECT',
+      entityType: 'Supplier Invoice',
+      entityId: id,
+      oldValues: toSupplierInvoiceDto(cur),
+      newValues: dto,
+      reason: reason.trim()
+    });
+  }
+
+  return dto;
+}
+
+export async function voidSupplierInvoice(id, reason, user = null) {
+  await initDb();
+  if (!reason || !reason.trim()) {
+    throw new Error('A reason is required to void a Supplier Invoice.');
+  }
+  const existing = await sql`SELECT * FROM supplier_invoices WHERE id = ${id}`;
+  if (existing.length === 0) throw new Error('Supplier Invoice not found');
+  const inv = existing[0];
+
+  await sql`
+    UPDATE supplier_invoices SET
+      status = 'Void',
+      void_reason = ${reason.trim()},
+      voided_at = NOW(),
+      voided_by = ${user?.email || 'Admin'},
+      updated_at = NOW()
+    WHERE id = ${id}
+  `;
+
+  const updated = await sql`SELECT * FROM supplier_invoices WHERE id = ${id}`;
+  const dto = toSupplierInvoiceDto(updated[0]);
+
+  if (user) {
+    await recordFinanceAuditLog({
+      userEmail: user.email,
+      userName: user.fullName || user.email,
+      action: 'VOID',
+      entityType: 'Supplier Invoice',
+      entityId: id,
+      oldValues: toSupplierInvoiceDto(inv),
+      newValues: dto,
+      reason: reason.trim()
+    });
+  }
+
+  return dto;
+}
+
+export async function deleteSupplierInvoice(id, user = null) {
+  await initDb();
+  const existing = await sql`SELECT * FROM supplier_invoices WHERE id = ${id}`;
+  if (existing.length === 0) return false;
+  const inv = existing[0];
+
+  await sql`DELETE FROM supplier_invoices WHERE id = ${id}`;
+
+  if (user) {
+    await recordFinanceAuditLog({
+      userEmail: user.email,
+      userName: user.fullName || user.email,
+      action: 'DELETE',
+      entityType: 'Supplier Invoice',
+      entityId: id,
+      oldValues: toSupplierInvoiceDto(inv),
+      newValues: null
+    });
+  }
+
+  return true;
+}
+
 // 6. PAYMENTS RECEIVED
 export async function getPaymentsReceived() {
   await initDb();
@@ -2898,26 +3457,50 @@ export async function deletePaymentReceived(id) {
     queries.push(sql`DELETE FROM cash_transactions WHERE id = ${txn.id};`);
   }
 
-  // 2. Recalculate invoice balance if linked to an invoice
-  const invNum = pmt.invoice_number;
-  if (invNum) {
-    const invRes = await sql`SELECT * FROM invoices WHERE invoice_number = ${invNum}`;
-    if (invRes.length > 0) {
-      const inv = invRes[0];
-      const otherPmts = await sql`
-        SELECT * FROM payments_received WHERE invoice_number = ${invNum} AND id != ${id}
-      `;
-      const newRcvUsd = otherPmts.reduce((sum, p) => sum + toNum(p.amount_usd), 0);
-      const newBalUsd = Math.max(0, toNum(inv.amount_usd) - newRcvUsd);
-      const newStatus = newRcvUsd <= 0 ? 'Unpaid' : (newBalUsd <= 0 ? 'Paid' : 'Partially Paid');
-      queries.push(sql`
-        UPDATE invoices SET
-          received_usd = ${newRcvUsd},
-          balance_usd = ${newBalUsd},
-          status = ${newStatus},
-          updated_at = NOW()
-        WHERE id = ${inv.id};
-      `);
+  // 2. Recalculate invoice balance for all allocated invoices
+  const allocRows = await sql`SELECT * FROM receipt_allocations WHERE receipt_id = ${id}`;
+  if (allocRows.length > 0) {
+    for (const alloc of allocRows) {
+      const invRes = await sql`SELECT * FROM invoices WHERE invoice_number = ${alloc.invoice_number}`;
+      if (invRes.length > 0) {
+        const inv = invRes[0];
+        const allocUsd = toNum(alloc.allocated_amount_usd);
+        const newRcvUsd = Math.max(0, toNum(inv.received_usd) - allocUsd);
+        const newBalUsd = Math.max(0, toNum(inv.amount_usd) - newRcvUsd);
+        const newStatus = newRcvUsd <= 0.01 ? 'Unpaid' : (newBalUsd <= 0.01 ? 'Paid' : 'Partially Paid');
+        queries.push(sql`
+          UPDATE invoices SET
+            received_usd = ${newRcvUsd},
+            balance_usd = ${newBalUsd},
+            status = ${newStatus},
+            updated_at = NOW()
+          WHERE id = ${inv.id};
+        `);
+      }
+    }
+    queries.push(sql`DELETE FROM receipt_allocations WHERE receipt_id = ${id};`);
+  } else {
+    // Legacy fallback: single invoice
+    const invNum = pmt.invoice_number;
+    if (invNum) {
+      const invRes = await sql`SELECT * FROM invoices WHERE invoice_number = ${invNum}`;
+      if (invRes.length > 0) {
+        const inv = invRes[0];
+        const otherPmts = await sql`
+          SELECT * FROM payments_received WHERE invoice_number = ${invNum} AND id != ${id}
+        `;
+        const newRcvUsd = otherPmts.reduce((sum, p) => sum + toNum(p.amount_usd), 0);
+        const newBalUsd = Math.max(0, toNum(inv.amount_usd) - newRcvUsd);
+        const newStatus = newRcvUsd <= 0 ? 'Unpaid' : (newBalUsd <= 0 ? 'Paid' : 'Partially Paid');
+        queries.push(sql`
+          UPDATE invoices SET
+            received_usd = ${newRcvUsd},
+            balance_usd = ${newBalUsd},
+            status = ${newStatus},
+            updated_at = NOW()
+          WHERE id = ${inv.id};
+        `);
+      }
     }
   }
 
@@ -3060,6 +3643,34 @@ export async function deletePaymentMade(id) {
           status = ${newStatus},
           updated_at = NOW()
         WHERE id = ${spo.id};
+      `);
+    }
+  }
+
+  // 2b. Recalculate supplier invoice balance if linked
+  const sinvNum = pmt.supplier_invoice_number;
+  const sinvId = pmt.supplier_invoice_id;
+  if (sinvId || sinvNum) {
+    const sinvRes = sinvId
+      ? await sql`SELECT * FROM supplier_invoices WHERE id = ${sinvId}`
+      : await sql`SELECT * FROM supplier_invoices WHERE invoice_number = ${sinvNum}`;
+    if (sinvRes.length > 0) {
+      const sinv = sinvRes[0];
+      const otherPmts = await sql`
+        SELECT * FROM payments_made 
+        WHERE (supplier_invoice_id = ${sinv.id} OR supplier_invoice_number = ${sinv.invoice_number})
+          AND id != ${id}
+      `;
+      const newPaidUsd = otherPmts.reduce((sum, p) => sum + toNum(p.amount_usd), 0);
+      const newBalUsd = Math.max(0, toNum(sinv.amount_usd) - newPaidUsd);
+      const newStatus = newBalUsd <= 0 ? 'Paid' : (newPaidUsd > 0 ? 'Partially Paid' : 'Unpaid');
+      queries.push(sql`
+        UPDATE supplier_invoices SET
+          paid_usd = ${newPaidUsd},
+          balance_usd = ${newBalUsd},
+          status = ${newStatus},
+          updated_at = NOW()
+        WHERE id = ${sinv.id};
       `);
     }
   }
@@ -3579,9 +4190,8 @@ export async function createInvoiceTx(payload) {
 export async function recordClientPaymentTx(payload) {
   await initDb();
   const pmt = payload.payment || payload;
-  const id = pmt.id || `PMT-RCV-${Date.now().toString(36).toUpperCase()}`;
-  const invId = payload.invoiceId || pmt.invoiceId || '';
-  const invNum = pmt.invoiceNumber || '';
+  const id = pmt.id || `RCPT-${Date.now().toString(36).toUpperCase()}`;
+  const rcptNum = pmt.receiptNumber || id;
   const cashAccId = payload.cashAccountId || pmt.accountId || '';
 
   const amtNative = toNum(pmt.amountNative);
@@ -3589,29 +4199,94 @@ export async function recordClientPaymentTx(payload) {
   const exRate = toNum(pmt.exchangeRate, 1.0);
   const amtUsd = toNum(pmt.amountUsd) || (amtNative / (exRate || 1.0));
 
+  // Determine allocations
+  let allocations = Array.isArray(payload.allocations)
+    ? payload.allocations
+    : (Array.isArray(pmt.allocations) ? pmt.allocations : []);
+
+  const legacyInvNum = pmt.invoiceNumber || payload.invoiceNumber || '';
+  const legacyInvId = payload.invoiceId || pmt.invoiceId || '';
+
+  // If no explicit allocations array but legacy invoiceNumber provided:
+  if (allocations.length === 0 && (legacyInvNum || legacyInvId)) {
+    allocations = [{
+      id: `ALC-${id}-1`,
+      receiptId: id,
+      invoiceNumber: legacyInvNum,
+      invoiceId: legacyInvId,
+      allocatedAmountNative: amtNative,
+      allocatedAmountUsd: amtUsd,
+      currency: curr,
+      exchangeRate: exRate,
+      allocationDate: pmt.date || new Date().toISOString().slice(0, 10),
+      notes: pmt.notes || ''
+    }];
+  }
+
+  // Filter out any zero or invalid allocations
+  const activeAllocations = allocations.filter(a => a.invoiceNumber && toNum(a.allocatedAmountNative || a.amountNative) > 0);
+
+  const totalAllocNative = activeAllocations.reduce((s, a) => s + toNum(a.allocatedAmountNative || a.amountNative), 0);
+  const totalAllocUsd = activeAllocations.reduce((s, a) => s + toNum(a.allocatedAmountUsd || a.amountUsd || (toNum(a.allocatedAmountNative || a.amountNative) / exRate)), 0);
+  const unallocNative = Math.max(0, amtNative - totalAllocNative);
+  const unallocUsd = Math.max(0, amtUsd - totalAllocUsd);
+
+  const receiptStatus = unallocNative <= 0.01 && amtNative > 0
+    ? 'Allocated'
+    : totalAllocNative <= 0.01
+    ? 'Unallocated'
+    : 'Partially Allocated';
+
+  const allInvNums = activeAllocations.map(a => a.invoiceNumber).filter(Boolean).join(', ') || legacyInvNum;
+
   const queries = [
     sql`
       INSERT INTO payments_received (
-        id, date, client_name, invoice_number, linked_po, amount_native, currency, exchange_rate,
-        amount_usd, mode, reference, status, notes, account_id, created_at, updated_at
+        id, receipt_number, date, client_name, client_id, invoice_number, linked_po,
+        amount_native, currency, exchange_rate, amount_usd,
+        allocated_amount_native, allocated_amount_usd,
+        unallocated_amount_native, unallocated_amount_usd,
+        allocations, mode, reference, status, notes, account_id, created_at, updated_at
       ) VALUES (
-        ${id}, ${pmt.date || new Date().toISOString().slice(0, 10)}, ${pmt.clientName || ''},
-        ${invNum}, ${pmt.linkedPo || ''}, ${amtNative}, ${curr}, ${exRate}, ${amtUsd},
-        ${pmt.mode || 'Bank Wire'}, ${pmt.reference || ''}, ${pmt.status || 'Settled'},
+        ${id}, ${rcptNum}, ${pmt.date || new Date().toISOString().slice(0, 10)}, ${pmt.clientName || ''},
+        ${pmt.clientId || ''}, ${allInvNums}, ${pmt.linkedPo || ''},
+        ${amtNative}, ${curr}, ${exRate}, ${amtUsd},
+        ${totalAllocNative}, ${totalAllocUsd},
+        ${unallocNative}, ${unallocUsd},
+        ${JSON.stringify(activeAllocations)}::jsonb,
+        ${pmt.mode || 'Bank Wire'}, ${pmt.reference || ''}, ${receiptStatus},
         ${pmt.notes || ''}, ${cashAccId}, NOW(), NOW()
       );
     `
   ];
 
-  if (invId || invNum) {
-    const invRes = invId 
-      ? await sql`SELECT * FROM invoices WHERE id = ${invId}`
-      : await sql`SELECT * FROM invoices WHERE invoice_number = ${invNum}`;
+  // Insert individual allocation records and update invoice balances
+  for (let i = 0; i < activeAllocations.length; i++) {
+    const alloc = activeAllocations[i];
+    const allocNative = toNum(alloc.allocatedAmountNative || alloc.amountNative);
+    const allocUsd = toNum(alloc.allocatedAmountUsd || alloc.amountUsd || (allocNative / exRate));
+    const allocId = alloc.id || `ALC-${id}-${i + 1}`;
+
+    queries.push(sql`
+      INSERT INTO receipt_allocations (
+        id, receipt_id, invoice_id, invoice_number, client_name,
+        allocated_amount_native, currency, exchange_rate, allocated_amount_usd,
+        allocation_date, notes, created_at, updated_at
+      ) VALUES (
+        ${allocId}, ${id}, ${alloc.invoiceId || ''}, ${alloc.invoiceNumber},
+        ${pmt.clientName || ''}, ${allocNative}, ${curr}, ${exRate},
+        ${allocUsd}, ${pmt.date || new Date().toISOString().slice(0, 10)},
+        ${alloc.notes || pmt.notes || ''}, NOW(), NOW()
+      ) ON CONFLICT (id) DO NOTHING;
+    `);
+
+    // Recalculate invoice balance
+    const invRes = await sql`SELECT * FROM invoices WHERE invoice_number = ${alloc.invoiceNumber}`;
     if (invRes.length > 0) {
       const inv = invRes[0];
-      const newRcvUsd = toNum(inv.received_usd) + amtUsd;
+      const newRcvUsd = toNum(inv.received_usd) + allocUsd;
       const newBalUsd = Math.max(0, toNum(inv.amount_usd) - newRcvUsd);
-      const newStatus = newBalUsd <= 0 ? 'Paid' : 'Partially Paid';
+      const newStatus = newBalUsd <= 0.01 ? 'Paid' : 'Partially Paid';
       queries.push(sql`
         UPDATE invoices SET
           received_usd = ${newRcvUsd},
@@ -3623,13 +4298,18 @@ export async function recordClientPaymentTx(payload) {
     }
   }
 
+  // Update Treasury Cash Account and record cash transaction
   if (cashAccId) {
     const accRes = await sql`SELECT * FROM cash_accounts WHERE id = ${cashAccId}`;
     if (accRes.length > 0) {
       const acc = accRes[0];
       const newBal = toNum(acc.current_balance) + amtNative;
       const txnId = `CB-TXN-${Date.now().toString(36).toUpperCase()}`;
-      const voucherNo = payload.voucherNo || pmt.reference || `VR-${Date.now().toString().slice(-4)}`;
+      const voucherNo = payload.voucherNo || pmt.reference || rcptNum || `VR-${Date.now().toString().slice(-4)}`;
+      const desc = allInvNums
+        ? `Client Collection from ${pmt.clientName || 'Client'} for ${allInvNums}`
+        : `Client Advance / Unallocated Receipt from ${pmt.clientName || 'Client'}`;
+
       queries.push(sql`
         INSERT INTO cash_transactions (
           id, date, voucher_no, type, category, account_id, account_name,
@@ -3640,8 +4320,8 @@ export async function recordClientPaymentTx(payload) {
           ${txnId}, ${pmt.date || new Date().toISOString().slice(0, 10)}, ${voucherNo},
           'Inflow', 'Client Collection', ${acc.id}, ${acc.account_name},
           '', '', ${acc.entity || ''}, ${pmt.clientName || ''},
-          ${pmt.notes || `Receipt for invoice ${invNum}`}, ${pmt.reference || ''},
-          ${invNum}, ${pmt.linkedPo || ''}, ${id}, ${pmt.mode || 'Wire'}, ${curr}, ${exRate},
+          ${desc}, ${pmt.reference || ''},
+          ${allInvNums}, ${pmt.linkedPo || ''}, ${id}, ${pmt.mode || 'Wire'}, ${curr}, ${exRate},
           ${amtNative}, ${amtUsd}, 'Reconciled', ${pmt.notes || ''}, NOW(), NOW()
         );
       `);
@@ -3659,35 +4339,268 @@ export async function recordClientPaymentTx(payload) {
   return toPaymentReceivedDto(created[0]);
 }
 
-// 3. Supplier Payment Made + Supplier PO Balance + Cash Outflow Transaction
-export async function recordSupplierPaymentTx(payload) {
+// Allocate unallocated receipt funds to invoices
+export async function allocateReceiptTx(id, newAllocations = [], _user = {}) {
+  await initDb();
+  const existing = await sql`SELECT * FROM payments_received WHERE id = ${id}`;
+  if (existing.length === 0) throw new Error('Receipt not found');
+  const pmt = existing[0];
+  if (pmt.status === 'Void') throw new Error('Cannot allocate a void receipt');
+
+  const curr = pmt.currency || 'USD';
+  const exRate = toNum(pmt.exchange_rate, 1.0);
+  const curUnallocNative = toNum(pmt.unallocated_amount_native);
+
+  let rawExistingAlloc = pmt.allocations;
+  let existingAllocs = [];
+  if (Array.isArray(rawExistingAlloc)) existingAllocs = rawExistingAlloc;
+  else if (typeof rawExistingAlloc === 'string' && rawExistingAlloc) {
+    try { existingAllocs = JSON.parse(rawExistingAlloc); } catch { existingAllocs = []; }
+  }
+
+  const validNewAllocations = newAllocations.filter(a => a.invoiceNumber && toNum(a.allocatedAmountNative || a.amountNative) > 0);
+  const newAllocNative = validNewAllocations.reduce((s, a) => s + toNum(a.allocatedAmountNative || a.amountNative), 0);
+  if (newAllocNative > curUnallocNative + 0.01) {
+    throw new Error(`Allocated amount (${newAllocNative}) exceeds available unallocated receipt balance (${curUnallocNative})`);
+  }
+
+  const queries = [];
+  const addedAllocs = [];
+
+  for (let i = 0; i < validNewAllocations.length; i++) {
+    const na = validNewAllocations[i];
+    const allocNative = toNum(na.allocatedAmountNative || na.amountNative);
+    const allocUsd = toNum(na.allocatedAmountUsd || na.amountUsd || (allocNative / exRate));
+    const allocId = `ALC-${id}-${Date.now().toString(36)}-${i + 1}`;
+
+    const allocObj = {
+      id: allocId,
+      receiptId: id,
+      invoiceNumber: na.invoiceNumber,
+      invoiceId: na.invoiceId || '',
+      allocatedAmountNative: allocNative,
+      allocatedAmountUsd: allocUsd,
+      currency: curr,
+      exchangeRate: exRate,
+      allocationDate: na.date || new Date().toISOString().slice(0, 10),
+      notes: na.notes || ''
+    };
+    addedAllocs.push(allocObj);
+
+    queries.push(sql`
+      INSERT INTO receipt_allocations (
+        id, receipt_id, invoice_id, invoice_number, client_name,
+        allocated_amount_native, currency, exchange_rate, allocated_amount_usd,
+        allocation_date, notes, created_at, updated_at
+      ) VALUES (
+        ${allocId}, ${id}, ${na.invoiceId || ''}, ${na.invoiceNumber},
+        ${pmt.client_name || ''}, ${allocNative}, ${curr}, ${exRate},
+        ${allocUsd}, ${allocObj.allocationDate}, ${allocObj.notes}, NOW(), NOW()
+      );
+    `);
+
+    // Recalculate invoice balance
+    const invRes = await sql`SELECT * FROM invoices WHERE invoice_number = ${na.invoiceNumber}`;
+    if (invRes.length > 0) {
+      const inv = invRes[0];
+      const newRcvUsd = toNum(inv.received_usd) + allocUsd;
+      const newBalUsd = Math.max(0, toNum(inv.amount_usd) - newRcvUsd);
+      const newStatus = newBalUsd <= 0.01 ? 'Paid' : 'Partially Paid';
+      queries.push(sql`
+        UPDATE invoices SET
+          received_usd = ${newRcvUsd},
+          balance_usd = ${newBalUsd},
+          status = ${newStatus},
+          updated_at = NOW()
+        WHERE id = ${inv.id};
+      `);
+    }
+  }
+
+  const combinedAllocs = [...existingAllocs, ...addedAllocs];
+  const newTotalAllocNative = combinedAllocs.reduce((s, a) => s + toNum(a.allocatedAmountNative || a.amountNative), 0);
+  const newTotalAllocUsd = combinedAllocs.reduce((s, a) => s + toNum(a.allocatedAmountUsd || a.amountUsd), 0);
+  const finalUnallocNative = Math.max(0, toNum(pmt.amount_native) - newTotalAllocNative);
+  const finalUnallocUsd = Math.max(0, toNum(pmt.amount_usd) - newTotalAllocUsd);
+  const finalStatus = finalUnallocNative <= 0.01 ? 'Allocated' : 'Partially Allocated';
+  const allInvNums = combinedAllocs.map(a => a.invoiceNumber).filter(Boolean).join(', ');
+
+  queries.push(sql`
+    UPDATE payments_received SET
+      invoice_number = ${allInvNums},
+      allocated_amount_native = ${newTotalAllocNative},
+      allocated_amount_usd = ${newTotalAllocUsd},
+      unallocated_amount_native = ${finalUnallocNative},
+      unallocated_amount_usd = ${finalUnallocUsd},
+      allocations = ${JSON.stringify(combinedAllocs)}::jsonb,
+      status = ${finalStatus},
+      updated_at = NOW()
+    WHERE id = ${id};
+  `);
+
+  if (queries.length > 0) {
+    await sql.transaction(queries);
+  }
+  const updated = await sql`SELECT * FROM payments_received WHERE id = ${id}`;
+  return toPaymentReceivedDto(updated[0]);
+}
+
+// Void receipt with audit reason and restore invoice balances
+export async function voidClientPaymentTx(id, reason = '', user = {}) {
+  await initDb();
+  const existing = await sql`SELECT * FROM payments_received WHERE id = ${id}`;
+  if (existing.length === 0) throw new Error('Receipt not found');
+  const pmt = existing[0];
+  if (pmt.status === 'Void') return toPaymentReceivedDto(pmt);
+
+  const queries = [];
+
+  // 1. Mark receipt as void
+  queries.push(sql`
+    UPDATE payments_received SET
+      status = 'Void',
+      void_reason = ${reason || 'Voided by user'},
+      voided_at = NOW(),
+      voided_by = ${user.name || user.email || 'Admin'},
+      updated_at = NOW()
+    WHERE id = ${id};
+  `);
+
+  // 2. Find all allocations in receipt_allocations or allocations jsonb
+  const allocRows = await sql`SELECT * FROM receipt_allocations WHERE receipt_id = ${id}`;
+  for (const alloc of allocRows) {
+    const invRes = await sql`SELECT * FROM invoices WHERE invoice_number = ${alloc.invoice_number}`;
+    if (invRes.length > 0) {
+      const inv = invRes[0];
+      const allocUsd = toNum(alloc.allocated_amount_usd);
+      const newRcvUsd = Math.max(0, toNum(inv.received_usd) - allocUsd);
+      const newBalUsd = Math.max(0, toNum(inv.amount_usd) - newRcvUsd);
+      const newStatus = newRcvUsd <= 0.01 ? 'Unpaid' : (newBalUsd <= 0.01 ? 'Paid' : 'Partially Paid');
+      queries.push(sql`
+        UPDATE invoices SET
+          received_usd = ${newRcvUsd},
+          balance_usd = ${newBalUsd},
+          status = ${newStatus},
+          updated_at = NOW()
+        WHERE id = ${inv.id};
+      `);
+    }
+  }
+
+  // 3. Reverse cash transaction
+  const linkedTxns = await sql`
+    SELECT * FROM cash_transactions 
+    WHERE linked_payment_id = ${id} 
+       OR (account_id = ${pmt.account_id} AND reference = ${pmt.reference} AND reference != '' AND type = 'Inflow')
+  `;
+  for (const txn of linkedTxns) {
+    if (txn.account_id) {
+      const accRes = await sql`SELECT * FROM cash_accounts WHERE id = ${txn.account_id}`;
+      if (accRes.length > 0) {
+        const acc = accRes[0];
+        const newBal = toNum(acc.current_balance) - toNum(txn.amount_native);
+        queries.push(sql`
+          UPDATE cash_accounts SET
+            current_balance = ${newBal},
+            updated_at = NOW()
+          WHERE id = ${acc.id};
+        `);
+      }
+    }
+    queries.push(sql`
+      UPDATE cash_transactions SET
+        status = 'Void',
+        description = ${txn.description + ' (VOIDED)'},
+        updated_at = NOW()
+      WHERE id = ${txn.id};
+    `);
+  }
+
+  await sql.transaction(queries);
+  const updated = await sql`SELECT * FROM payments_received WHERE id = ${id}`;
+  return toPaymentReceivedDto(updated[0]);
+}
+
+// 3. Supplier Payment Made + Multi-Bill Allocation + Supplier PO Balance + Supplier Bill Balance + Cash Outflow Transaction
+export async function recordSupplierPaymentTx(payload, user = null) {
   await initDb();
   const pmt = payload.payment || payload;
   const id = pmt.id || `PMT-SUP-${Date.now().toString(36).toUpperCase()}`;
   const spoId = payload.supplierPoId || pmt.supplierPoId || '';
   const spoNum = pmt.supplierPoNumber || '';
+  const sinvId = payload.supplierInvoiceId || pmt.supplierInvoiceId || '';
+  const sinvNum = payload.supplierInvoiceNumber || pmt.supplierInvoiceNumber || '';
   const cashAccId = payload.cashAccountId || pmt.accountId || '';
 
   const amtNative = toNum(pmt.amountNative);
   const curr = pmt.currency || 'USD';
   const exRate = toNum(pmt.exchangeRate, 1.0);
-  const amtUsd = toNum(pmt.amountUsd) || (amtNative / (exRate || 1.0));
+  const amtUsd = toNum(pmt.amountUsd) || (exRate > 0 ? amtNative / exRate : amtNative);
+
+  // Approval status & payment status
+  const approvalStatus = pmt.approvalStatus || (pmt.status === 'Pending Approval' ? 'Pending Approval' : (pmt.status === 'Scheduled' ? 'Scheduled' : 'Approved'));
+  const paymentStatus = pmt.status || (approvalStatus === 'Approved' ? 'Paid' : (approvalStatus === 'Scheduled' ? 'Scheduled' : 'Pending Approval'));
+
+  // Allocations across bills
+  const rawAllocations = Array.isArray(pmt.allocations) ? pmt.allocations : (Array.isArray(payload.allocations) ? payload.allocations : []);
+  let totalAllocatedNative = 0;
+  let totalAllocatedUsd = 0;
+  const normalizedAllocations = [];
+
+  for (const alloc of rawAllocations) {
+    const aNat = toNum(alloc.allocatedAmountNative || alloc.amountNative || alloc.amount);
+    if (aNat <= 0) continue;
+    const aRate = toNum(alloc.exchangeRate, exRate);
+    const aUsd = toNum(alloc.allocatedAmountUsd || alloc.amountUsd) || (aRate > 0 ? aNat / aRate : aNat);
+    totalAllocatedNative += aNat;
+    totalAllocatedUsd += aUsd;
+    normalizedAllocations.push({
+      invoiceNumber: alloc.invoiceNumber || alloc.billNumber || '',
+      invoiceId: alloc.invoiceId || '',
+      allocatedAmountNative: aNat,
+      allocatedAmountUsd: aUsd,
+      currency: alloc.currency || curr,
+      exchangeRate: aRate
+    });
+  }
+
+  // If single sinvNum provided and no explicit allocations array
+  if (normalizedAllocations.length === 0 && sinvNum) {
+    normalizedAllocations.push({
+      invoiceNumber: sinvNum,
+      invoiceId: sinvId,
+      allocatedAmountNative: amtNative,
+      allocatedAmountUsd: amtUsd,
+      currency: curr,
+      exchangeRate: exRate
+    });
+    totalAllocatedNative = amtNative;
+    totalAllocatedUsd = amtUsd;
+  }
+
+  const unallocatedNative = Math.max(0, amtNative - totalAllocatedNative);
+  const unallocatedUsd = Math.max(0, amtUsd - totalAllocatedUsd);
 
   const queries = [
     sql`
       INSERT INTO payments_made (
-        id, date, supplier_name, supplier_po_number, amount_native, currency, exchange_rate,
-        amount_usd, mode, reference, status, notes, account_id, created_at, updated_at
+        id, date, supplier_name, supplier_po_number, supplier_invoice_number, supplier_invoice_id,
+        amount_native, currency, exchange_rate, amount_usd, mode, reference, status, notes, account_id,
+        approval_status, scheduled_date, allocated_amount_native, allocated_amount_usd,
+        unallocated_amount_native, unallocated_amount_usd, allocations, created_at, updated_at
       ) VALUES (
         ${id}, ${pmt.date || new Date().toISOString().slice(0, 10)}, ${pmt.supplierName || ''},
-        ${spoNum}, ${amtNative}, ${curr}, ${exRate}, ${amtUsd},
-        ${pmt.mode || 'Bank Wire'}, ${pmt.reference || ''}, ${pmt.status || 'Paid'},
-        ${pmt.notes || ''}, ${cashAccId}, NOW(), NOW()
+        ${spoNum}, ${sinvNum}, ${sinvId}, ${amtNative}, ${curr}, ${exRate}, ${amtUsd},
+        ${pmt.mode || 'Bank Wire'}, ${pmt.reference || ''}, ${paymentStatus},
+        ${pmt.notes || ''}, ${cashAccId}, ${approvalStatus}, ${pmt.scheduledDate || ''},
+        ${totalAllocatedNative}, ${totalAllocatedUsd}, ${unallocatedNative}, ${unallocatedUsd},
+        ${JSON.stringify(normalizedAllocations)}::jsonb, NOW(), NOW()
       );
     `
   ];
 
-  if (spoId || spoNum) {
+  // Update PO if linked and payment is active/paid
+  if ((spoId || spoNum) && paymentStatus === 'Paid') {
     const spoRes = spoId
       ? await sql`SELECT * FROM supplier_pos WHERE id = ${spoId}`
       : await sql`SELECT * FROM supplier_pos WHERE po_number = ${spoNum}`;
@@ -3707,7 +4620,30 @@ export async function recordSupplierPaymentTx(payload) {
     }
   }
 
-  if (cashAccId) {
+  // Update supplier bills for each allocation if payment is Paid
+  if (paymentStatus === 'Paid') {
+    for (const alloc of normalizedAllocations) {
+      if (!alloc.invoiceNumber) continue;
+      const sinvRes = await sql`SELECT * FROM supplier_invoices WHERE invoice_number = ${alloc.invoiceNumber}`;
+      if (sinvRes.length > 0) {
+        const sinv = sinvRes[0];
+        const newPaidUsd = toNum(sinv.paid_usd) + alloc.allocatedAmountUsd;
+        const newBalUsd = Math.max(0, toNum(sinv.amount_usd) - newPaidUsd);
+        const newStatus = newBalUsd <= 0 ? 'Paid' : 'Partially Paid';
+        queries.push(sql`
+          UPDATE supplier_invoices SET
+            paid_usd = ${newPaidUsd},
+            balance_usd = ${newBalUsd},
+            status = ${newStatus},
+            updated_at = NOW()
+          WHERE id = ${sinv.id};
+        `);
+      }
+    }
+  }
+
+  // Cashbook transaction if paid and cash account selected
+  if (cashAccId && paymentStatus === 'Paid') {
     const accRes = await sql`SELECT * FROM cash_accounts WHERE id = ${cashAccId}`;
     if (accRes.length > 0) {
       const acc = accRes[0];
@@ -3724,8 +4660,8 @@ export async function recordSupplierPaymentTx(payload) {
           ${txnId}, ${pmt.date || new Date().toISOString().slice(0, 10)}, ${voucherNo},
           'Outflow', 'Vendor Payment', ${acc.id}, ${acc.account_name},
           '', '', ${acc.entity || ''}, ${pmt.supplierName || ''},
-          ${pmt.notes || `Disbursement for supplier PO ${spoNum}`}, ${pmt.reference || ''},
-          '', ${spoNum}, ${id}, ${pmt.mode || 'Wire'}, ${curr}, ${exRate},
+          ${pmt.notes || `Disbursement for supplier ${sinvNum ? `Bill ${sinvNum}` : `PO ${spoNum}`}`}, ${pmt.reference || ''},
+          ${sinvNum}, ${spoNum}, ${id}, ${pmt.mode || 'Wire'}, ${curr}, ${exRate},
           ${amtNative}, ${amtUsd}, 'Reconciled', ${pmt.notes || ''}, NOW(), NOW()
         );
       `);
@@ -3741,6 +4677,180 @@ export async function recordSupplierPaymentTx(payload) {
   await sql.transaction(queries);
   const created = await sql`SELECT * FROM payments_made WHERE id = ${id}`;
   return toPaymentMadeDto(created[0]);
+}
+
+export async function approveSupplierPayment(id, user = null) {
+  await initDb();
+  const existing = await sql`SELECT * FROM payments_made WHERE id = ${id}`;
+  if (existing.length === 0) throw new Error('Payment not found');
+  const cur = existing[0];
+
+  const queries = [
+    sql`
+      UPDATE payments_made SET
+        approval_status = 'Approved',
+        status = 'Paid',
+        approved_at = NOW(),
+        approved_by = ${user?.email || 'Finance Manager'},
+        updated_at = NOW()
+      WHERE id = ${id};
+    `
+  ];
+
+  // Reconcile allocated bills now that payment is approved
+  const allocations = safeJson(cur.allocations, []);
+  for (const alloc of allocations) {
+    if (!alloc.invoiceNumber) continue;
+    const sinvRes = await sql`SELECT * FROM supplier_invoices WHERE invoice_number = ${alloc.invoiceNumber}`;
+    if (sinvRes.length > 0) {
+      const sinv = sinvRes[0];
+      const allocUsd = toNum(alloc.allocatedAmountUsd) || (toNum(alloc.allocatedAmountNative) / (toNum(alloc.exchangeRate) || 1.0));
+      const newPaidUsd = toNum(sinv.paid_usd) + allocUsd;
+      const newBalUsd = Math.max(0, toNum(sinv.amount_usd) - newPaidUsd);
+      const newStatus = newBalUsd <= 0 ? 'Paid' : 'Partially Paid';
+      queries.push(sql`
+        UPDATE supplier_invoices SET
+          paid_usd = ${newPaidUsd},
+          balance_usd = ${newBalUsd},
+          status = ${newStatus},
+          updated_at = NOW()
+        WHERE id = ${sinv.id};
+      `);
+    }
+  }
+
+  // Deduct from cash account
+  if (cur.account_id) {
+    const accRes = await sql`SELECT * FROM cash_accounts WHERE id = ${cur.account_id}`;
+    if (accRes.length > 0) {
+      const acc = accRes[0];
+      const amtNative = toNum(cur.amount_native);
+      const newBal = toNum(acc.current_balance) - amtNative;
+      const txnId = `CB-TXN-${Date.now().toString(36).toUpperCase()}`;
+      queries.push(sql`
+        INSERT INTO cash_transactions (
+          id, date, voucher_no, type, category, account_id, account_name,
+          transfer_to_account_id, transfer_to_account_name, entity, counterparty,
+          description, reference, linked_invoice, linked_po, linked_payment_id, payment_mode,
+          currency, exchange_rate, amount_native, amount_usd, status, notes, created_at, updated_at
+        ) VALUES (
+          ${txnId}, ${cur.date || new Date().toISOString().slice(0, 10)}, ${cur.reference || 'VR-APPR'},
+          'Outflow', 'Vendor Payment', ${acc.id}, ${acc.account_name},
+          '', '', ${acc.entity || ''}, ${cur.supplier_name || ''},
+          ${cur.notes || `Disbursement approved for ${cur.supplier_name}`}, ${cur.reference || ''},
+          ${cur.supplier_invoice_number || ''}, ${cur.supplier_po_number || ''}, ${id}, ${cur.mode || 'Wire'},
+          ${cur.currency || 'USD'}, ${toNum(cur.exchange_rate, 1.0)}, ${amtNative}, ${toNum(cur.amount_usd)},
+          'Reconciled', ${cur.notes || ''}, NOW(), NOW()
+        );
+      `);
+      queries.push(sql`
+        UPDATE cash_accounts SET
+          current_balance = ${newBal},
+          updated_at = NOW()
+        WHERE id = ${acc.id};
+      `);
+    }
+  }
+
+  await sql.transaction(queries);
+  const updated = await sql`SELECT * FROM payments_made WHERE id = ${id}`;
+  return toPaymentMadeDto(updated[0]);
+}
+
+export async function rejectSupplierPayment(id, reason, user = null) {
+  await initDb();
+  if (!reason || !reason.trim()) {
+    throw new Error('A rejection reason is mandatory.');
+  }
+  const existing = await sql`SELECT * FROM payments_made WHERE id = ${id}`;
+  if (existing.length === 0) throw new Error('Payment not found');
+
+  await sql`
+    UPDATE payments_made SET
+      approval_status = 'Rejected',
+      status = 'Rejected',
+      rejection_reason = ${reason.trim()},
+      rejected_at = NOW(),
+      rejected_by = ${user?.email || 'Finance Manager'},
+      updated_at = NOW()
+    WHERE id = ${id};
+  `;
+
+  const updated = await sql`SELECT * FROM payments_made WHERE id = ${id}`;
+  return toPaymentMadeDto(updated[0]);
+}
+
+export async function voidSupplierPayment(id, reason, user = null) {
+  await initDb();
+  if (!reason || !reason.trim()) {
+    throw new Error('A reason is required to void a payment.');
+  }
+  const existing = await sql`SELECT * FROM payments_made WHERE id = ${id}`;
+  if (existing.length === 0) throw new Error('Payment not found');
+  const cur = existing[0];
+
+  const queries = [
+    sql`
+      UPDATE payments_made SET
+        status = 'Reversed',
+        void_reason = ${reason.trim()},
+        voided_at = NOW(),
+        voided_by = ${user?.email || 'Admin'},
+        updated_at = NOW()
+      WHERE id = ${id};
+    `
+  ];
+
+  // If it was settled, restore bill balances and reverse cashbook
+  if (cur.status === 'Paid') {
+    const allocations = safeJson(cur.allocations, []);
+    for (const alloc of allocations) {
+      if (!alloc.invoiceNumber) continue;
+      const sinvRes = await sql`SELECT * FROM supplier_invoices WHERE invoice_number = ${alloc.invoiceNumber}`;
+      if (sinvRes.length > 0) {
+        const sinv = sinvRes[0];
+        const allocUsd = toNum(alloc.allocatedAmountUsd) || (toNum(alloc.allocatedAmountNative) / (toNum(alloc.exchangeRate) || 1.0));
+        const newPaidUsd = Math.max(0, toNum(sinv.paid_usd) - allocUsd);
+        const newBalUsd = Math.min(toNum(sinv.amount_usd), toNum(sinv.balance_usd) + allocUsd);
+        const newStatus = newPaidUsd <= 0 ? 'Unpaid' : 'Partially Paid';
+        queries.push(sql`
+          UPDATE supplier_invoices SET
+            paid_usd = ${newPaidUsd},
+            balance_usd = ${newBalUsd},
+            status = ${newStatus},
+            updated_at = NOW()
+          WHERE id = ${sinv.id};
+        `);
+      }
+    }
+
+    if (cur.account_id) {
+      const accRes = await sql`SELECT * FROM cash_accounts WHERE id = ${cur.account_id}`;
+      if (accRes.length > 0) {
+        const acc = accRes[0];
+        const amtNative = toNum(cur.amount_native);
+        const newBal = toNum(acc.current_balance) + amtNative;
+        queries.push(sql`
+          UPDATE cash_accounts SET
+            current_balance = ${newBal},
+            updated_at = NOW()
+          WHERE id = ${acc.id};
+        `);
+      }
+    }
+
+    queries.push(sql`
+      UPDATE cash_transactions SET
+        status = 'Void',
+        description = ${`Vendor Payment Reversed: ${reason.trim()}`},
+        updated_at = NOW()
+      WHERE linked_payment_id = ${id};
+    `);
+  }
+
+  await sql.transaction(queries);
+  const updated = await sql`SELECT * FROM payments_made WHERE id = ${id}`;
+  return toPaymentMadeDto(updated[0]);
 }
 
 // 4. Batch Import from Browser localStorage (Task 5 & 6)
@@ -3953,16 +5063,59 @@ export async function batchImportFinanceTx(suiteData) {
     }
   }
 
+  // Supplier Invoices
+  if (Array.isArray(suiteData.supplierInvoices)) {
+    for (const sinv of suiteData.supplierInvoices) {
+      if (!sinv.id) continue;
+      queries.push(sql`
+        INSERT INTO supplier_invoices (
+          id, invoice_number, supplier_po_id, supplier_po_number, supplier_name,
+          issue_date, due_date, amount_native, currency, exchange_rate, amount_usd,
+          tax_percent, paid_usd, balance_usd, status, match_status, milestone_or_item,
+          notes, updated_at
+        ) VALUES (
+          ${sinv.id}, ${sinv.invoiceNumber || ''}, ${sinv.supplierPoId || ''}, ${sinv.supplierPoNumber || ''},
+          ${sinv.supplierName || ''}, ${sinv.issueDate || ''}, ${sinv.dueDate || ''},
+          ${toNum(sinv.amountNative)}, ${sinv.currency || 'USD'}, ${toNum(sinv.exchangeRate, 1.0)},
+          ${toNum(sinv.amountUsd)}, ${toNum(sinv.taxPercent)}, ${toNum(sinv.paidUsd)},
+          ${toNum(sinv.balanceUsd)}, ${sinv.status || 'Unpaid'}, ${sinv.matchStatus || 'Pending'},
+          ${sinv.milestoneOrItem || ''}, ${sinv.notes || ''}, NOW()
+        )
+        ON CONFLICT (id) DO UPDATE SET
+          invoice_number = EXCLUDED.invoice_number,
+          supplier_po_id = EXCLUDED.supplier_po_id,
+          supplier_po_number = EXCLUDED.supplier_po_number,
+          supplier_name = EXCLUDED.supplier_name,
+          issue_date = EXCLUDED.issue_date,
+          due_date = EXCLUDED.due_date,
+          amount_native = EXCLUDED.amount_native,
+          currency = EXCLUDED.currency,
+          exchange_rate = EXCLUDED.exchange_rate,
+          amount_usd = EXCLUDED.amount_usd,
+          tax_percent = EXCLUDED.tax_percent,
+          paid_usd = EXCLUDED.paid_usd,
+          balance_usd = EXCLUDED.balance_usd,
+          status = EXCLUDED.status,
+          match_status = EXCLUDED.match_status,
+          milestone_or_item = EXCLUDED.milestone_or_item,
+          notes = EXCLUDED.notes,
+          updated_at = NOW();
+      `);
+    }
+  }
+
   // Payments Made
   if (Array.isArray(suiteData.paymentsMade)) {
     for (const pm of suiteData.paymentsMade) {
       if (!pm.id) continue;
       queries.push(sql`
         INSERT INTO payments_made (
-          id, date, supplier_name, supplier_po_number, amount_native, currency, exchange_rate,
+          id, date, supplier_name, supplier_po_number, supplier_invoice_number, supplier_invoice_id,
+          amount_native, currency, exchange_rate,
           amount_usd, mode, reference, status, notes, account_id, updated_at
         ) VALUES (
           ${pm.id}, ${pm.date || ''}, ${pm.supplierName || ''}, ${pm.supplierPoNumber || ''},
+          ${pm.supplierInvoiceNumber || ''}, ${pm.supplierInvoiceId || ''},
           ${toNum(pm.amountNative)}, ${pm.currency || 'USD'}, ${toNum(pm.exchangeRate, 1.0)},
           ${toNum(pm.amountUsd)}, ${pm.mode || ''}, ${pm.reference || ''}, ${pm.status || 'Paid'},
           ${pm.notes || ''}, ${pm.accountId || ''}, NOW()
@@ -3971,6 +5124,8 @@ export async function batchImportFinanceTx(suiteData) {
           date = EXCLUDED.date,
           supplier_name = EXCLUDED.supplier_name,
           supplier_po_number = EXCLUDED.supplier_po_number,
+          supplier_invoice_number = EXCLUDED.supplier_invoice_number,
+          supplier_invoice_id = EXCLUDED.supplier_invoice_id,
           amount_native = EXCLUDED.amount_native,
           currency = EXCLUDED.currency,
           exchange_rate = EXCLUDED.exchange_rate,

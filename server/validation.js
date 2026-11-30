@@ -161,6 +161,19 @@ export const supplierPoPostSchema = z.object({
 
 export const supplierPoPutSchema = z.object({}).passthrough();
 
+export const supplierInvoicePostSchema = z.union([
+  z.object({
+    invoiceNumber: z.string().trim().min(1, 'Invoice/Bill number is required'),
+    supplierName: z.string().trim().min(1, 'Supplier name is required')
+  }).passthrough(),
+  z.object({
+    invoiceNumber: z.string().trim().min(1, 'Invoice/Bill number is required')
+  }).passthrough(),
+  z.object({}).passthrough()
+]);
+
+export const supplierInvoicePutSchema = z.object({}).passthrough();
+
 export const paymentReceivedPostSchema = z.union([
   z.object({
     payment: z.object({

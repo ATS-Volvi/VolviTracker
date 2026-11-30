@@ -15,6 +15,7 @@ import {
 } from './financeData';
 import { FinanceBrowserImportBanner } from '../../components/finance/FinanceBrowserImportBanner';
 import { FinanceLoadingSpinner, FinanceErrorBanner } from '../../components/finance/FinancePageStatus';
+import { FinancePageSkeleton } from '../../components/common/Skeleton';
 import {
   computeFinancialKpis,
   getInvoicePayments,
@@ -621,7 +622,7 @@ export const Finance = () => {
       {error && <FinanceErrorBanner error={error} onRetry={loadData} />}
 
       {isLoading ? (
-        <FinanceLoadingSpinner />
+        <FinancePageSkeleton kpiCount={5} tableColumns={7} tableRows={6} />
       ) : (
         /* Render Active Tab strictly following Data Flow */
         <div>

@@ -42,6 +42,12 @@ import {
   createSupplierPo,
   updateSupplierPo,
   deleteSupplierPo,
+  getSupplierInvoices,
+  createSupplierInvoice,
+  updateSupplierInvoice,
+  voidSupplierInvoice,
+  rejectSupplierInvoice,
+  deleteSupplierInvoice,
   getPaymentsReceived,
   createPaymentReceived,
   updatePaymentReceived,
@@ -50,6 +56,9 @@ import {
   createPaymentMade,
   updatePaymentMade,
   deletePaymentMade,
+  approveSupplierPayment,
+  rejectSupplierPayment,
+  voidSupplierPayment,
   getCashAccounts,
   createCashAccount,
   updateCashAccount,
@@ -68,6 +77,8 @@ import {
   deleteDocumentVaultEntry,
   createInvoiceTx,
   recordClientPaymentTx,
+  allocateReceiptTx,
+  voidClientPaymentTx,
   recordSupplierPaymentTx,
   batchImportFinanceTx,
   voidInvoice,
@@ -122,6 +133,8 @@ import {
   invoicePutSchema,
   supplierPoPostSchema,
   supplierPoPutSchema,
+  supplierInvoicePostSchema,
+  supplierInvoicePutSchema,
   paymentReceivedPostSchema,
   paymentReceivedPutSchema,
   paymentMadePostSchema,
@@ -1307,6 +1320,95 @@ export async function apiHandler(req, res, next) {
       return sendJson(res, 200, voided);
     }
 
+    // Reject Supplier Invoice with mandatory reason
+    const rejectSinvMatch = pathname.match(/^\/api\/finance\/supplier-invoices\/([^/]+)\/reject$/);
+    if (rejectSinvMatch && method === 'POST') {
+      const id = decodeURIComponent(rejectSinvMatch[1]);
+      const rawBody = await parseJsonBody(req);
+      const v = validate(voidReasonSchema, rawBody);
+      if (!v.success) {
+        return sendJson(res, 400, { error: v.error, details: v.issues });
+      }
+      const rejected = await rejectSupplierInvoice(id, v.data.reason, req.user);
+      return sendJson(res, 200, rejected);
+    }
+
+    // Void Supplier Invoice
+    const voidSinvMatch = pathname.match(/^\/api\/finance\/supplier-invoices\/([^/]+)\/void$/);
+    if (voidSinvMatch && method === 'POST') {
+      const id = decodeURIComponent(voidSinvMatch[1]);
+      const rawBody = await parseJsonBody(req);
+      const v = validate(voidReasonSchema, rawBody);
+      if (!v.success) {
+        return sendJson(res, 400, { error: v.error, details: v.issues });
+      }
+      const voided = await voidSupplierInvoice(id, v.data.reason, req.user);
+      return sendJson(res, 200, voided);
+    }
+
+    // Supplier Invoices / Bills (Supports search & pagination)
+    if (pathname === '/api/finance/supplier-invoices') {
+      if (method === 'GET') {
+        let sinvs = await getSupplierInvoices();
+        const search = (url.searchParams.get('search') || '').toLowerCase().trim();
+        if (search) {
+          sinvs = sinvs.filter(s =>
+            (s.invoiceNumber && String(s.invoiceNumber).toLowerCase().includes(search)) ||
+            (s.supplierName && String(s.supplierName).toLowerCase().includes(search)) ||
+            (s.supplierPoNumber && String(s.supplierPoNumber).toLowerCase().includes(search))
+          );
+        }
+        const limitParam = url.searchParams.get('limit');
+        const offsetParam = url.searchParams.get('offset');
+        if (limitParam !== null) {
+          const limit = Math.max(1, parseInt(limitParam, 10) || 50);
+          const offset = Math.max(0, parseInt(offsetParam, 10) || 0);
+          return sendJson(res, 200, {
+            data: sinvs.slice(offset, offset + limit),
+            total: sinvs.length,
+            limit,
+            offset
+          });
+        }
+        return sendJson(res, 200, sinvs);
+      }
+      if (method === 'POST') {
+        const rawBody = await parseJsonBody(req);
+        const v = validate(supplierInvoicePostSchema, rawBody);
+        if (!v.success) {
+          return sendJson(res, 400, { error: v.error, details: v.issues });
+        }
+        const body = v.data;
+        if (body.issueDate && await isPeriodLocked(body.issueDate)) {
+          return sendJson(res, 403, { error: `Period ${String(body.issueDate).slice(0, 7)} is locked against modifications.` });
+        }
+        const created = await createSupplierInvoice(body, req.user);
+        return sendJson(res, 201, created);
+      }
+    }
+
+    const sinvMatch = pathname.match(/^\/api\/finance\/supplier-invoices\/([^/]+)$/);
+    if (sinvMatch) {
+      const id = decodeURIComponent(sinvMatch[1]);
+      if (method === 'PUT') {
+        const rawBody = await parseJsonBody(req);
+        const v = validate(supplierInvoicePutSchema, rawBody);
+        if (!v.success) {
+          return sendJson(res, 400, { error: v.error, details: v.issues });
+        }
+        const body = v.data;
+        if (body.issueDate && await isPeriodLocked(body.issueDate)) {
+          return sendJson(res, 403, { error: `Period ${String(body.issueDate).slice(0, 7)} is locked against modifications.` });
+        }
+        const updated = await updateSupplierInvoice(id, body, req.user);
+        return sendJson(res, 200, updated || { id });
+      }
+      if (method === 'DELETE') {
+        await deleteSupplierInvoice(id, req.user);
+        return sendJson(res, 200, { success: true, id });
+      }
+    }
+
     // Supplier POs (Supports search & limit/offset pagination)
     if (pathname === '/api/finance/supplier-pos') {
       if (method === 'GET') {
@@ -1393,6 +1495,36 @@ export async function apiHandler(req, res, next) {
       }
     }
 
+    // Void Payment Received / Receipt
+    const voidPmtRcvMatch = pathname.match(/^\/api\/finance\/payments-received\/([^/]+)\/void$/);
+    if (voidPmtRcvMatch && method === 'POST') {
+      const id = decodeURIComponent(voidPmtRcvMatch[1]);
+      const rawBody = await parseJsonBody(req);
+      const v = validate(voidReasonSchema, rawBody);
+      if (!v.success) {
+        return sendJson(res, 400, { error: v.error, details: v.issues });
+      }
+      const voided = await voidClientPaymentTx(id, v.data.reason, req.user);
+      return sendJson(res, 200, voided);
+    }
+
+    // Allocate Receipt to Invoices
+    const allocReceiptMatch = pathname.match(/^\/api\/finance\/payments-received\/([^/]+)\/allocate$/);
+    if (allocReceiptMatch && method === 'POST') {
+      const id = decodeURIComponent(allocReceiptMatch[1]);
+      const rawBody = await parseJsonBody(req);
+      const allocations = Array.isArray(rawBody.allocations) ? rawBody.allocations : (Array.isArray(rawBody) ? rawBody : []);
+      if (allocations.length === 0) {
+        return sendJson(res, 400, { error: 'No allocations provided' });
+      }
+      try {
+        const updated = await allocateReceiptTx(id, allocations, req.user);
+        return sendJson(res, 200, updated);
+      } catch (err) {
+        return sendJson(res, 400, { error: err.message || 'Allocation failed' });
+      }
+    }
+
     const pmtRcvMatch = pathname.match(/^\/api\/finance\/payments-received\/([^/]+)$/);
     if (pmtRcvMatch) {
       const id = decodeURIComponent(pmtRcvMatch[1]);
@@ -1413,6 +1545,40 @@ export async function apiHandler(req, res, next) {
         await deletePaymentReceived(id, req.user);
         return sendJson(res, 200, { success: true, id });
       }
+    }
+
+    // Payments Made: Approve
+    const approvePmtMadeMatch = pathname.match(/^\/api\/finance\/payments-made\/([^/]+)\/approve$/);
+    if (approvePmtMadeMatch && method === 'POST') {
+      const id = decodeURIComponent(approvePmtMadeMatch[1]);
+      const approved = await approveSupplierPayment(id, req.user);
+      return sendJson(res, 200, approved);
+    }
+
+    // Payments Made: Reject
+    const rejectPmtMadeMatch = pathname.match(/^\/api\/finance\/payments-made\/([^/]+)\/reject$/);
+    if (rejectPmtMadeMatch && method === 'POST') {
+      const id = decodeURIComponent(rejectPmtMadeMatch[1]);
+      const rawBody = await parseJsonBody(req);
+      const v = validate(voidReasonSchema, rawBody);
+      if (!v.success) {
+        return sendJson(res, 400, { error: v.error, details: v.issues });
+      }
+      const rejected = await rejectSupplierPayment(id, v.data.reason, req.user);
+      return sendJson(res, 200, rejected);
+    }
+
+    // Payments Made: Void
+    const voidPmtMadeMatch = pathname.match(/^\/api\/finance\/payments-made\/([^/]+)\/void$/);
+    if (voidPmtMadeMatch && method === 'POST') {
+      const id = decodeURIComponent(voidPmtMadeMatch[1]);
+      const rawBody = await parseJsonBody(req);
+      const v = validate(voidReasonSchema, rawBody);
+      if (!v.success) {
+        return sendJson(res, 400, { error: v.error, details: v.issues });
+      }
+      const voided = await voidSupplierPayment(id, v.data.reason, req.user);
+      return sendJson(res, 200, voided);
     }
 
     // Payments Made (Transactional with supplier PO & cash accounts)

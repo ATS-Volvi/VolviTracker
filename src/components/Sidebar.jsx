@@ -67,11 +67,11 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
   const isArActive = isClientInvoicesActive || isReceiptsActive || isArAgeingActive || isClientStatementsActive || (location.pathname === '/finance/client' && currentTab && currentTab !== 'pos');
 
   // Accounts Payable subpages
-  const isSupplierInvoicesActive = location.pathname === '/finance/supplier' && ['invoices', 'invoice', 'bills', 'bill'].includes(currentTab);
-  const isApPaymentsActive = location.pathname === '/finance/supplier' && ['payments', 'payment'].includes(currentTab);
-  const isApAgeingActive = location.pathname === '/finance/supplier' && ['ageing', 'aging'].includes(currentTab);
-  const isSupplierStatementsActive = location.pathname === '/finance/supplier' && ['statements', 'statement'].includes(currentTab);
-  const isApActive = location.pathname === '/finance/supplier' && currentTab && currentTab !== 'pos';
+  const isSupplierInvoicesActive = location.pathname === '/finance/supplier-invoices' || (location.pathname === '/finance/supplier' && ['invoices', 'invoice', 'bills', 'bill'].includes(currentTab));
+  const isApPaymentsActive = location.pathname === '/finance/payments' || (location.pathname === '/finance/supplier' && ['payments', 'payment'].includes(currentTab));
+  const isApAgeingActive = location.pathname === '/finance/ap-ageing' || (location.pathname === '/finance/supplier' && ['ageing', 'aging'].includes(currentTab));
+  const isSupplierStatementsActive = location.pathname === '/finance/supplier-statements' || (location.pathname === '/finance/supplier' && ['statements', 'statement'].includes(currentTab));
+  const isApActive = isSupplierInvoicesActive || isApPaymentsActive || isApAgeingActive || isSupplierStatementsActive || (location.pathname === '/finance/supplier' && currentTab && currentTab !== 'pos');
 
   // Cash Book subpages
   const isCashBookAllActive = location.pathname === '/finance/cash-book' && (!currentStream || currentStream === 'all') && !currentAction;
@@ -615,7 +615,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                   {apOpen && (
                     <div className="ml-5 pl-3 border-l border-gray-200/90 space-y-0.5 py-1">
                       <Link
-                        to="/finance/supplier?tab=invoices"
+                        to="/finance/supplier-invoices"
                         className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${
                           isSupplierInvoicesActive
                             ? 'bg-blue-50 text-blue-600 font-bold'
@@ -627,19 +627,19 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                         {isSupplierInvoicesActive && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-blue-600" />}
                       </Link>
                       <Link
-                        to="/finance/supplier?tab=payments"
+                        to="/finance/payments"
                         className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${
                           isApPaymentsActive
                             ? 'bg-blue-50 text-blue-600 font-bold'
                             : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                         }`}
                       >
-                        <span className="material-symbols-outlined text-[16px] text-slate-700">mail</span>
+                        <span className="material-symbols-outlined text-[16px] text-slate-700">payments</span>
                         <span>Payments</span>
                         {isApPaymentsActive && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-blue-600" />}
                       </Link>
                       <Link
-                        to="/finance/supplier?tab=ageing"
+                        to="/finance/ap-ageing"
                         className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${
                           isApAgeingActive
                             ? 'bg-blue-50 text-blue-600 font-bold'
@@ -651,7 +651,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                         {isApAgeingActive && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-blue-600" />}
                       </Link>
                       <Link
-                        to="/finance/supplier?tab=statements"
+                        to="/finance/supplier-statements"
                         className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${
                           isSupplierStatementsActive
                             ? 'bg-blue-50 text-blue-600 font-bold'

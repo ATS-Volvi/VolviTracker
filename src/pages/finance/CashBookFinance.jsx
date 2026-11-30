@@ -14,6 +14,7 @@ import {
 } from './financeData';
 import { FinanceBrowserImportBanner } from '../../components/finance/FinanceBrowserImportBanner';
 import { FinanceLoadingSpinner, FinanceErrorBanner } from '../../components/finance/FinancePageStatus';
+import { FinancePageSkeleton } from '../../components/common/Skeleton';
 import { exportCashBookToSpreadsheet } from './financeExports';
 
 import RecordCashTransactionModal from './modals/RecordCashTransactionModal';
@@ -268,7 +269,7 @@ export const CashBookFinance = () => {
       {error && <FinanceErrorBanner error={error} onRetry={loadData} />}
 
       {isLoading ? (
-        <FinanceLoadingSpinner message="Loading cash accounts and transaction ledgers..." />
+        <FinancePageSkeleton kpiCount={4} tableColumns={7} tableRows={6} />
       ) : (
         <>
           {/* 1. Total Cashflow Calculation Pillar Cards */}

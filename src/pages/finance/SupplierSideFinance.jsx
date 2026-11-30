@@ -14,6 +14,7 @@ import {
 } from './financeData';
 import { FinanceBrowserImportBanner } from '../../components/finance/FinanceBrowserImportBanner';
 import { FinanceLoadingSpinner, FinanceErrorBanner } from '../../components/finance/FinancePageStatus';
+import { FinancePageSkeleton } from '../../components/common/Skeleton';
 import {
   getSupplierPoPayments,
   calcSupplierPoState,
@@ -450,7 +451,7 @@ export const SupplierSideFinance = () => {
       {error && <FinanceErrorBanner error={error} onRetry={loadData} />}
 
       {isLoading ? (
-        <FinanceLoadingSpinner message="Loading supplier POs and bills..." />
+        <FinancePageSkeleton kpiCount={4} tableColumns={8} tableRows={6} />
       ) : (
         /* Supplier-Side Workflow Component */
         <FinanceSupplierPOs

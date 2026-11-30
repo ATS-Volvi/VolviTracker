@@ -7,6 +7,7 @@ import { useData } from '../../context/DataContext';
 import { fetchFinanceData, loadFinanceData, saveFinanceData, subscribeFinanceData } from '../finance/financeData';
 import FinanceBrowserImportBanner from '../../components/finance/FinanceBrowserImportBanner';
 import { FinanceLoadingSpinner, FinanceErrorBanner } from '../../components/finance/FinancePageStatus';
+import { TableSkeleton, DetailDrawerSkeleton } from '../../components/common/Skeleton';
 import AddEntityModal from './modals/AddEntityModal';
 import UploadVaultModal from './modals/UploadVaultModal';
 import CompanyDossier from './CompanyDossier';
@@ -433,7 +434,14 @@ const MasterData = ({ fixedSegment }) => {
       {error && <FinanceErrorBanner error={error} onRetry={loadData} />}
 
       {isLoading ? (
-        <FinanceLoadingSpinner message="Loading Master Directory..." />
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <div className="xl:col-span-8">
+            <TableSkeleton columns={5} rows={7} />
+          </div>
+          <div className="xl:col-span-4 bg-white rounded-2xl border border-gray-100 shadow-xs overflow-hidden">
+            <DetailDrawerSkeleton />
+          </div>
+        </div>
       ) : (
         <>
           {/* Main Grid: Directory Table + 360 Entity Inspector Side Panel */}

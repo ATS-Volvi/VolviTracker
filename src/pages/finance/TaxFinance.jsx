@@ -12,6 +12,7 @@ import {
 } from './financeData';
 import FinanceBrowserImportBanner from '../../components/finance/FinanceBrowserImportBanner';
 import { FinanceLoadingSpinner, FinanceErrorBanner } from '../../components/finance/FinancePageStatus';
+import { FinancePageSkeleton } from '../../components/common/Skeleton';
 import { exportToSpreadsheet } from './financeExports';
 
 // Authoritative multi-jurisdiction tax setup
@@ -369,7 +370,7 @@ export const TaxFinance = () => {
       {error && <FinanceErrorBanner error={error} onRetry={loadData} />}
 
       {isLoading ? (
-        <FinanceLoadingSpinner message="Loading tax compliance and statutory data..." />
+        <FinancePageSkeleton kpiCount={4} tableColumns={7} tableRows={6} />
       ) : (
         <>
           {/* Regime Filter Selector Bar */}

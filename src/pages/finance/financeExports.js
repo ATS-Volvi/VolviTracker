@@ -71,6 +71,35 @@ export function exportClientPosToSpreadsheet(clientPos = [], format = 'xlsx') {
 }
 
 /**
+ * Export Supplier Invoices (Vendor Bills)
+ */
+export function exportSupplierInvoicesToSpreadsheet(invoices = [], format = 'xlsx') {
+  const rows = invoices.map(inv => ({
+    'Internal Bill #': inv.invoiceNumber || '',
+    'Supplier Invoice Reference': inv.supplierReference || '',
+    'Vendor / Supplier': inv.supplierName || '',
+    'Linked Supplier PO': inv.supplierPoNumber || '',
+    'Issue Date': inv.issueDate || '',
+    'Due Date': inv.dueDate || '',
+    'Payment Terms': inv.paymentTerms || 'Net 30',
+    'Currency': inv.currency || 'USD',
+    'Billed Amount (Native)': Number(inv.amountNative || 0),
+    'Amount (USD)': Number(inv.amountUsd || 0),
+    'Paid (USD)': Number(inv.paidUsd || 0),
+    'Outstanding Balance (USD)': Number(inv.balanceUsd || 0),
+    '3-Way Match Status': inv.matchStatus || 'Pending',
+    'Settlement Status': inv.status || 'Unpaid',
+    'Scope / Deliverable': inv.milestoneOrItem || '',
+    'Rejection Reason': inv.rejectionReason || '',
+    'Void Reason': inv.voidReason || '',
+    'Notes': inv.notes || ''
+  }));
+
+  const dateStr = new Date().toISOString().slice(0, 10);
+  return exportToSpreadsheet(rows, `Supplier_Invoices_${dateStr}`, 'Vendor Bills', format);
+}
+
+/**
  * Export Supplier Purchase Orders
  */
 export function exportSupplierPosToSpreadsheet(supplierPos = [], format = 'xlsx') {
@@ -101,22 +130,23 @@ export function exportSupplierPosToSpreadsheet(supplierPos = [], format = 'xlsx'
  */
 export function exportPaymentsReceivedToSpreadsheet(payments = [], format = 'xlsx') {
   const rows = payments.map(pmt => ({
-    'Payment Voucher ID': pmt.id || '',
-    'Receipt Date': pmt.date || '',
+    'Receipt Number': pmt.receiptNumber || pmt.id || '',
+    'Payment Date': pmt.date || '',
     'Client Name': pmt.clientName || '',
-    'Target Invoice': pmt.invoiceNumber || '',
-    'Settlement Method': pmt.mode || pmt.paymentMode || '',
-    'Bank Reference / UTR': pmt.reference || '',
-    'Disbursed Amount (Native)': Number(pmt.amountNative || 0),
+    'Invoice Number(s)': pmt.invoiceNumber || (Array.isArray(pmt.allocations) ? pmt.allocations.map(a => a.invoiceNumber).join(', ') : ''),
+    'Payment Reference / UTR': pmt.reference || '',
+    'Payment Method': pmt.mode || pmt.paymentMode || '',
     'Currency': pmt.currency || 'USD',
-    'Disbursed Amount (USD)': Number(pmt.amountUsd || 0),
-    'Exchange Rate': Number(pmt.exchangeRate || 1.0),
-    'Account ID': pmt.accountId || '',
-    'Status': pmt.status || 'Cleared'
+    'Amount Received (Native)': Number(pmt.amountNative !== undefined ? pmt.amountNative : pmt.amountUsd || 0),
+    'Amount Received (USD)': Number(pmt.amountUsd || 0),
+    'Allocated Amount': Number(pmt.allocatedAmountNative !== undefined ? pmt.allocatedAmountNative : (pmt.amountNative || pmt.amountUsd || 0)),
+    'Unallocated Amount': Number(pmt.unallocatedAmountNative || 0),
+    'Status': pmt.status || 'Allocated',
+    'Notes / Description': pmt.notes || ''
   }));
 
   const dateStr = new Date().toISOString().slice(0, 10);
-  return exportToSpreadsheet(rows, `Client_Payment_Receipts_${dateStr}`, 'Receipts', format);
+  return exportToSpreadsheet(rows, `Client_Receipts_${dateStr}`, 'Receipts', format);
 }
 
 /**
@@ -124,22 +154,29 @@ export function exportPaymentsReceivedToSpreadsheet(payments = [], format = 'xls
  */
 export function exportPaymentsMadeToSpreadsheet(payments = [], format = 'xlsx') {
   const rows = payments.map(pmt => ({
-    'Payment Voucher ID': pmt.id || '',
+    'Payment Reference #': pmt.reference || pmt.id || '',
     'Disbursement Date': pmt.date || '',
+    'Scheduled Date': pmt.scheduledDate || '',
     'Supplier / Vendor': pmt.supplierName || '',
+    'Supplier Invoice #': pmt.supplierInvoiceNumber || '',
     'Target Supplier PO': pmt.supplierPoNumber || '',
-    'Settlement Method': pmt.mode || pmt.paymentMode || '',
-    'Bank Reference / Remittance': pmt.reference || '',
+    'Payment Method': pmt.mode || pmt.paymentMode || '',
     'Disbursed Amount (Native)': Number(pmt.amountNative || 0),
     'Currency': pmt.currency || 'USD',
     'Disbursed Amount (USD)': Number(pmt.amountUsd || 0),
+    'Allocated Amount (USD)': Number(pmt.allocatedAmountUsd || pmt.amountUsd || 0),
+    'Unallocated Advance (USD)': Number(pmt.unallocatedAmountUsd || 0),
     'Exchange Rate': Number(pmt.exchangeRate || 1.0),
-    'Account ID': pmt.accountId || '',
-    'Status': pmt.status || 'Cleared'
+    'Bank Account': pmt.accountName || pmt.accountId || '',
+    'Approval Status': pmt.approvalStatus || 'Approved',
+    'Payment Status': pmt.status || 'Paid',
+    'Notes': pmt.notes || '',
+    'Rejection Reason': pmt.rejectionReason || '',
+    'Void Reason': pmt.voidReason || ''
   }));
 
   const dateStr = new Date().toISOString().slice(0, 10);
-  return exportToSpreadsheet(rows, `Supplier_Disbursements_${dateStr}`, 'Disbursements', format);
+  return exportToSpreadsheet(rows, `Supplier_Payments_${dateStr}`, 'Payments Made', format);
 }
 
 /**
@@ -169,18 +206,21 @@ export function exportArAgeingToSpreadsheet(arReport, asOfDate, format = 'xlsx')
  */
 export function exportApAgeingToSpreadsheet(apReport, asOfDate, format = 'xlsx') {
   const asOf = asOfDate || new Date().toISOString().slice(0, 10);
-  const rows = (apReport.items || []).map(spo => ({
-    'Supplier Name': spo.supplierName || '',
-    'Supplier PO Number': spo.poNumber || '',
-    'Operating Entity': spo.entity || '',
-    'Issue Date': spo.issueDate || spo.date || '',
-    'Payment Due Date': spo.dueDate || '',
+  const rows = (apReport.items || []).map(bill => ({
+    'Supplier Name': bill.supplierName || '',
+    'Bill / Invoice Number': bill.invoiceNumber || bill.supplierInvoiceNumber || bill.poNumber || '',
+    'Supplier Invoice Reference': bill.supplierReference || '',
+    'Linked PO': bill.supplierPoNumber || bill.poNumber || '',
+    'Issue Date': bill.issueDate || bill.date || '',
+    'Payment Due Date': bill.dueDate || '',
     'As Of Date': asOf,
-    'Days Overdue': Number(spo.daysOverdue || 0),
-    'Ageing Bucket': spo.bucket || 'current',
-    'Outstanding Payable (USD)': Number(spo.amountDue || 0),
-    'Committed PO Value (USD)': Number(spo.committedUsd || spo.totalValueUsd || 0),
-    'Status': spo.status || 'Open'
+    'Currency': bill.currency || 'USD',
+    'Original Amount': Number(bill.originalAmount || bill.amountUsd || bill.committedUsd || 0),
+    'Amount Paid (USD)': Number(bill.amountPaid || bill.paidUsd || 0),
+    'Outstanding Balance (USD)': Number(bill.outstandingAmount || bill.amountDue || 0),
+    'Days Overdue': Number(bill.daysOverdue || 0),
+    'Ageing Bucket': bill.bucket || 'current',
+    'Status': bill.status || 'Unpaid'
   }));
 
   return exportToSpreadsheet(rows, `AP_Ageing_Report_AsOf_${asOf}`, 'AP Ageing', format);
@@ -212,3 +252,86 @@ export function exportCashBookToSpreadsheet(transactions = [], format = 'xlsx') 
   const dateStr = new Date().toISOString().slice(0, 10);
   return exportToSpreadsheet(rows, `Cash_Book_Ledger_${dateStr}`, 'Cash Book', format);
 }
+
+/**
+ * Export Client Statement of Account
+ */
+export function exportClientStatementToSpreadsheet(statementReport, format = 'xlsx') {
+  if (!statementReport || !Array.isArray(statementReport.ledger)) {
+    throw new Error('No statement ledger records to export.');
+  }
+
+  const { clientName, startDate, endDate, currency, summary, ledger } = statementReport;
+
+  const rows = ledger.map(item => ({
+    'Date': item.date || item.rawDate || '',
+    'Transaction Reference': item.ref || '',
+    'Transaction Type': item.typeLabel || item.type || '',
+    'Invoice Number': item.invoiceNumber || '',
+    'Description': item.description || '',
+    [`Debit (${currency})`]: item.debit > 0 ? Number(item.debit) : 0,
+    [`Credit (${currency})`]: item.credit > 0 ? Number(item.credit) : 0,
+    [`Running Balance (${currency})`]: Number(item.runningBalance || 0),
+    'Status': item.status || 'Settled'
+  }));
+
+  // Append summary row
+  rows.push({
+    'Date': '—',
+    'Transaction Reference': 'CLOSING BALANCE',
+    'Transaction Type': 'Summary',
+    'Invoice Number': '—',
+    'Description': `Net closing balance as of ${endDate}`,
+    [`Debit (${currency})`]: summary?.totalInvoiced || 0,
+    [`Credit (${currency})`]: summary?.totalReceived || 0,
+    [`Running Balance (${currency})`]: summary?.closingBalance || 0,
+    'Status': summary?.closingBalance > 0 ? 'Pending' : 'Settled'
+  });
+
+  const sanitizedClient = (clientName || 'Client').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const filename = `Statement_${sanitizedClient}_${startDate}_to_${endDate}`;
+  return exportToSpreadsheet(rows, filename, 'Statement of Account', format);
+}
+
+/**
+ * Export Supplier Statement of Account
+ */
+export function exportSupplierStatementToSpreadsheet(statementReport, format = 'xlsx') {
+  if (!statementReport || !Array.isArray(statementReport.ledger)) {
+    throw new Error('No supplier statement ledger records to export.');
+  }
+
+  const { supplierName, startDate, endDate, currency, summary, ledger } = statementReport;
+
+  const rows = ledger.map(item => ({
+    'Date': item.date || item.rawDate || '',
+    'Transaction Reference': item.ref || '',
+    'Transaction Type': item.typeLabel || item.type || '',
+    'Supplier Bill Number': item.billNumber || '',
+    'Supplier Invoice Reference': item.supplierReference || '',
+    'Description': item.description || '',
+    [`Debit (${currency})`]: item.debit > 0 ? Number(item.debit) : 0,
+    [`Credit (${currency})`]: item.credit > 0 ? Number(item.credit) : 0,
+    [`Running Balance (${currency})`]: Number(item.runningBalance || 0),
+    'Status': item.status || 'Settled'
+  }));
+
+  // Append summary row
+  rows.push({
+    'Date': '—',
+    'Transaction Reference': 'CLOSING BALANCE',
+    'Transaction Type': 'Summary',
+    'Supplier Bill Number': '—',
+    'Supplier Invoice Reference': '—',
+    'Description': `Net closing payable liability as of ${endDate}`,
+    [`Debit (${currency})`]: summary?.totalBills || 0,
+    [`Credit (${currency})`]: summary?.totalPayments || 0,
+    [`Running Balance (${currency})`]: summary?.closingBalance || 0,
+    'Status': summary?.closingBalance > 0 ? 'Pending' : 'Settled'
+  });
+
+  const sanitizedSupplier = (supplierName || 'Supplier').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const filename = `Supplier_Statement_${sanitizedSupplier}_${startDate}_to_${endDate}`;
+  return exportToSpreadsheet(rows, filename, 'Supplier Statement', format);
+}
+

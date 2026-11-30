@@ -22,6 +22,7 @@ export const EMPTY_FINANCE_SUITE = {
   clientPos: [],
   invoices: [],
   supplierPos: [],
+  supplierInvoices: [],
   paymentsReceived: [],
   paymentsMade: [],
   cashAccounts: [],
@@ -91,19 +92,27 @@ export function calculateKpis(data = {}) {
   const invoices = (data.invoices || []).filter(inv => inv.status !== 'Void' && !inv.isVoid);
   const paymentsReceived = data.paymentsReceived || [];
   const supplierPos = (data.supplierPos || []).filter(spo => spo.status !== 'Void' && !spo.isVoid);
+  const supplierInvoices = (data.supplierInvoices || []).filter(sinv => sinv.status !== 'Void' && !sinv.isVoid);
   const paymentsMade = data.paymentsMade || [];
 
   const clientPoTotal = clientPos.reduce((sum, po) => sum + (Number(po.totalValueUsd) || 0), 0);
   const invoicedTotal = invoices.reduce((sum, inv) => sum + (Number(inv.amountUsd) || 0), 0);
   const collectedTotal = paymentsReceived.reduce((sum, pmt) => sum + (Number(pmt.amountUsd) || 0), 0);
   const supplierPoCommitted = supplierPos.reduce((sum, spo) => sum + (Number(spo.committedUsd) || 0), 0);
-  const supplierBillsBilled = supplierPos.reduce((sum, spo) => sum + (Number(spo.billedUsd) || 0), 0);
+  
+  // Use actual supplier invoice liabilities if available, otherwise fallback to PO billed values
+  const supplierBillsBilled = supplierInvoices.length > 0
+    ? supplierInvoices.reduce((sum, sinv) => sum + (Number(sinv.amountUsd) || 0), 0)
+    : supplierPos.reduce((sum, spo) => sum + (Number(spo.billedUsd) || 0), 0);
+    
   const supplierPaid = paymentsMade.reduce((sum, pmt) => sum + (Number(pmt.amountUsd) || 0), 0);
 
   const grossMargin = invoicedTotal - supplierBillsBilled;
   const grossMarginPercent = invoicedTotal > 0 ? ((grossMargin / invoicedTotal) * 100).toFixed(1) : 0;
   const arOutstanding = invoicedTotal - collectedTotal;
-  const apOutstanding = supplierBillsBilled - supplierPaid;
+  const apOutstanding = supplierInvoices.length > 0
+    ? supplierInvoices.reduce((sum, sinv) => sum + (Number(sinv.balanceUsd) || 0), 0)
+    : Math.max(0, supplierBillsBilled - supplierPaid);
 
   return {
     clientPoTotal,
@@ -263,6 +272,33 @@ export async function apiRecordClientPayment(payload) {
   return pmt;
 }
 
+export async function apiUpdatePaymentReceived(id, updates) {
+  const pmt = await request(`/finance/payments-received/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(updates)
+  });
+  await fetchFinanceData();
+  return pmt;
+}
+
+export async function apiAllocateReceipt(id, allocations) {
+  const res = await request(`/finance/payments-received/${encodeURIComponent(id)}/allocate`, {
+    method: 'POST',
+    body: JSON.stringify({ allocations })
+  });
+  await fetchFinanceData();
+  return res;
+}
+
+export async function apiVoidPaymentReceived(id, reason) {
+  const res = await request(`/finance/payments-received/${encodeURIComponent(id)}/void`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  });
+  await fetchFinanceData();
+  return res;
+}
+
 export async function apiRecordSupplierPayment(payload) {
   const pmt = await request('/finance/payments-made', {
     method: 'POST',
@@ -270,6 +306,32 @@ export async function apiRecordSupplierPayment(payload) {
   });
   await fetchFinanceData();
   return pmt;
+}
+
+export async function apiApproveSupplierPayment(id) {
+  const res = await request(`/finance/payments-made/${encodeURIComponent(id)}/approve`, {
+    method: 'POST'
+  });
+  await fetchFinanceData();
+  return res;
+}
+
+export async function apiRejectSupplierPayment(id, reason) {
+  const res = await request(`/finance/payments-made/${encodeURIComponent(id)}/reject`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  });
+  await fetchFinanceData();
+  return res;
+}
+
+export async function apiVoidPaymentMade(id, reason) {
+  const res = await request(`/finance/payments-made/${encodeURIComponent(id)}/void`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  });
+  await fetchFinanceData();
+  return res;
 }
 
 export async function apiUpdateExchangeRates(payload) {
@@ -390,6 +452,51 @@ export async function apiVoidSupplierPo(id, reason) {
 
 export async function apiDeleteSupplierPo(id) {
   const res = await request(`/finance/supplier-pos/${encodeURIComponent(id)}`, {
+    method: 'DELETE'
+  });
+  await fetchFinanceData();
+  return res;
+}
+
+// Supplier Invoice Operations
+export async function apiCreateSupplierInvoice(payload) {
+  const sinv = await request('/finance/supplier-invoices', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+  await fetchFinanceData();
+  return sinv;
+}
+
+export async function apiUpdateSupplierInvoice(id, payload) {
+  const res = await request(`/finance/supplier-invoices/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload)
+  });
+  await fetchFinanceData();
+  return res;
+}
+
+export async function apiVoidSupplierInvoice(id, reason) {
+  const res = await request(`/finance/supplier-invoices/${encodeURIComponent(id)}/void`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  });
+  await fetchFinanceData();
+  return res;
+}
+
+export async function apiRejectSupplierInvoice(id, reason) {
+  const res = await request(`/finance/supplier-invoices/${encodeURIComponent(id)}/reject`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  });
+  await fetchFinanceData();
+  return res;
+}
+
+export async function apiDeleteSupplierInvoice(id) {
+  const res = await request(`/finance/supplier-invoices/${encodeURIComponent(id)}`, {
     method: 'DELETE'
   });
   await fetchFinanceData();

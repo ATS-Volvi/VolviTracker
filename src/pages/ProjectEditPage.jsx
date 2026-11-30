@@ -4,6 +4,7 @@ import { useData } from '../context/DataContext';
 import { ProjectForm } from '../components/forms/ProjectForm';
 import { TasksTab } from '../components/tasks/TasksTab';
 import { ProjectKpiDisplay } from '../components/projects/ProjectKpiDisplay';
+import { TableSkeleton } from '../components/common/Skeleton';
 
 // Lazy-load the new plan tabs
 const SprintPlanTab = lazy(() => import('../components/projects/plan/SprintPlanTab'));
@@ -177,12 +178,7 @@ export const ProjectEditPage = () => {
         </button>
       </div>
 
-      <Suspense fallback={
-        <div className="w-full py-16 text-center space-y-2 bg-white rounded-2xl border border-slate-200 shadow-2xs">
-          <div className="inline-block w-7 h-7 border-3 border-blue-600/20 border-t-blue-600 rounded-full animate-spin" />
-          <p className="text-xs font-semibold text-slate-500">Loading plan tab...</p>
-        </div>
-      }>
+      <Suspense fallback={<TableSkeleton columns={5} rows={4} />}>
         {activeTab === 'sprint-plan' && <SprintPlanTab project={project} />}
         {activeTab === 'stage-gates' && <StageGatesTab project={project} />}
       </Suspense>

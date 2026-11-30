@@ -16,6 +16,7 @@ import {
 } from './financeData';
 import { FinanceBrowserImportBanner } from '../../components/finance/FinanceBrowserImportBanner';
 import { FinanceLoadingSpinner, FinanceErrorBanner } from '../../components/finance/FinancePageStatus';
+import { FinancePageSkeleton } from '../../components/common/Skeleton';
 import {
   getInvoicePayments,
   calcInvoiceState,
@@ -517,7 +518,7 @@ export const ClientSideFinance = ({ fixedTab }) => {
       {error && <FinanceErrorBanner error={error} onRetry={loadData} />}
 
       {isLoading ? (
-        <FinanceLoadingSpinner message="Loading client POs and billing records..." />
+        <FinancePageSkeleton kpiCount={4} tableColumns={8} tableRows={6} />
       ) : (
         /* Client-Side Workflow Component */
         <FinanceClientPOs
