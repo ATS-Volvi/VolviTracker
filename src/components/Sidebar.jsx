@@ -57,7 +57,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
 
   const isClientPosActive = (location.pathname === '/finance/client' || location.pathname === '/finance/client-pos' || location.pathname === '/sales/client-pos') && (!currentTab || currentTab === 'pos');
 
-  const isSupplierPosActive = (location.pathname === '/finance/supplier' || location.pathname === '/purchases/supplier-pos') && (!currentTab || currentTab === 'pos');
+  const isSupplierPosActive = location.pathname === '/finance/supplier' || location.pathname === '/finance/supplier-pos' || location.pathname === '/purchases/supplier-pos';
 
   // Accounts Receivable subpages
   const isClientInvoicesActive = location.pathname === '/finance/client-invoices' || location.pathname === '/finance/invoices' || (location.pathname === '/finance/client' && ['invoices', 'invoice'].includes(currentTab));
@@ -67,11 +67,11 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
   const isArActive = isClientInvoicesActive || isReceiptsActive || isArAgeingActive || isClientStatementsActive || (location.pathname === '/finance/client' && currentTab && currentTab !== 'pos');
 
   // Accounts Payable subpages
-  const isSupplierInvoicesActive = location.pathname === '/finance/supplier-invoices' || (location.pathname === '/finance/supplier' && ['invoices', 'invoice', 'bills', 'bill'].includes(currentTab));
-  const isApPaymentsActive = location.pathname === '/finance/payments' || (location.pathname === '/finance/supplier' && ['payments', 'payment'].includes(currentTab));
-  const isApAgeingActive = location.pathname === '/finance/ap-ageing' || (location.pathname === '/finance/supplier' && ['ageing', 'aging'].includes(currentTab));
-  const isSupplierStatementsActive = location.pathname === '/finance/supplier-statements' || (location.pathname === '/finance/supplier' && ['statements', 'statement'].includes(currentTab));
-  const isApActive = isSupplierInvoicesActive || isApPaymentsActive || isApAgeingActive || isSupplierStatementsActive || (location.pathname === '/finance/supplier' && currentTab && currentTab !== 'pos');
+  const isSupplierInvoicesActive = location.pathname === '/finance/supplier-invoices';
+  const isApPaymentsActive = location.pathname === '/finance/payments';
+  const isApAgeingActive = location.pathname === '/finance/ap-ageing';
+  const isSupplierStatementsActive = location.pathname === '/finance/supplier-statements';
+  const isApActive = isSupplierInvoicesActive || isApPaymentsActive || isApAgeingActive || isSupplierStatementsActive;
 
   // Cash Book subpages
   const isCashBookAllActive = location.pathname === '/finance/cash-book' && (!currentStream || currentStream === 'all') && !currentAction;
@@ -99,7 +99,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
     if (isArActive || (location.pathname.startsWith('/finance/client') && currentTab && currentTab !== 'pos')) {
       setArOpen(true);
     }
-    if (location.pathname.startsWith('/finance/supplier') && currentTab && currentTab !== 'pos') {
+    if (isApActive) {
       setApOpen(true);
     }
     if (location.pathname.startsWith('/finance/cash-book')) {
@@ -296,7 +296,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                   </div>
                   <div className="py-1 space-y-0.5">
                     <Link
-                      to="/finance/supplier?tab=invoices"
+                      to="/finance/supplier-invoices"
                       className={`flex items-center gap-2 px-3 py-1.5 text-xs rounded-xl font-semibold transition ${
                         isSupplierInvoicesActive ? 'bg-blue-50 text-blue-600 font-bold' : 'text-gray-700 hover:bg-gray-50'
                       }`}
@@ -305,7 +305,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                       <span>Supplier Invoices</span>
                     </Link>
                     <Link
-                      to="/finance/supplier?tab=payments"
+                      to="/finance/payments"
                       className={`flex items-center gap-2 px-3 py-1.5 text-xs rounded-xl font-semibold transition ${
                         isApPaymentsActive ? 'bg-blue-50 text-blue-600 font-bold' : 'text-gray-700 hover:bg-gray-50'
                       }`}
@@ -314,7 +314,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                       <span>Payments</span>
                     </Link>
                     <Link
-                      to="/finance/supplier?tab=ageing"
+                      to="/finance/ap-ageing"
                       className={`flex items-center gap-2 px-3 py-1.5 text-xs rounded-xl font-semibold transition ${
                         isApAgeingActive ? 'bg-blue-50 text-blue-600 font-bold' : 'text-gray-700 hover:bg-gray-50'
                       }`}
@@ -323,7 +323,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                       <span>AP Ageing</span>
                     </Link>
                     <Link
-                      to="/finance/supplier?tab=statements"
+                      to="/finance/supplier-statements"
                       className={`flex items-center gap-2 px-3 py-1.5 text-xs rounded-xl font-semibold transition ${
                         isSupplierStatementsActive ? 'bg-blue-50 text-blue-600 font-bold' : 'text-gray-700 hover:bg-gray-50'
                       }`}

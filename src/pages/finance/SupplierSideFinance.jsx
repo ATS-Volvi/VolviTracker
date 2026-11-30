@@ -44,18 +44,20 @@ export const SupplierSideFinance = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Map URL tab to sub-tab identifier
-  const tabParam = (searchParams.get('tab') || 'pos').toUpperCase();
-  const activeSubTab = 
-    tabParam === 'BILLS' || tabParam === 'INVOICES' || tabParam === 'INVOICE' || tabParam === 'BILL' ? 'BILLS' :
-    tabParam === 'PAYMENTS' || tabParam === 'PAYMENT' ? 'PAYMENTS' :
-    tabParam === 'AGEING' || tabParam === 'AGING' ? 'AGEING' :
-    tabParam === 'STATEMENTS' || tabParam === 'STATEMENT' ? 'STATEMENTS' :
-    'POS';
-
-  const handleTabChange = (newTab) => {
-    setSearchParams({ tab: newTab.toLowerCase() });
-  };
+  // Redirect legacy AP tabs directly to dedicated Accounts Payable pages
+  const tabParam = (searchParams.get('tab') || '').toUpperCase();
+  if (tabParam === 'BILLS' || tabParam === 'INVOICES' || tabParam === 'INVOICE' || tabParam === 'BILL') {
+    return <Navigate to="/finance/supplier-invoices" replace />;
+  }
+  if (tabParam === 'PAYMENTS' || tabParam === 'PAYMENT') {
+    return <Navigate to="/finance/payments" replace />;
+  }
+  if (tabParam === 'AGEING' || tabParam === 'AGING') {
+    return <Navigate to="/finance/ap-ageing" replace />;
+  }
+  if (tabParam === 'STATEMENTS' || tabParam === 'STATEMENT') {
+    return <Navigate to="/finance/supplier-statements" replace />;
+  }
 
   // State loaded from API or memory cache
   const [data, setData] = useState(() => loadFinanceData());
@@ -302,43 +304,9 @@ export const SupplierSideFinance = () => {
     setThreeWayMatchOpen(true);
   };
 
-  const isPurchasesRoute = location.pathname.startsWith('/purchases');
-
-  const pageTitle = isPurchasesRoute
-    ? 'Supplier Purchase Orders'
-    : activeSubTab === 'BILLS'
-    ? 'Supplier Invoices & Bills'
-    : activeSubTab === 'PAYMENTS'
-    ? 'Supplier Payments & Disbursements'
-    : activeSubTab === 'AGEING'
-    ? 'Accounts Payable Ageing'
-    : activeSubTab === 'STATEMENTS'
-    ? 'Supplier Account Statements'
-    : 'Supplier-Side Financial Operations';
-
-  const pageBadge = isPurchasesRoute
-    ? 'Purchases Workflow'
-    : activeSubTab === 'POS'
-    ? 'Supplier POs'
-    : activeSubTab === 'BILLS'
-    ? 'Supplier Invoices'
-    : activeSubTab === 'PAYMENTS'
-    ? 'Disbursements'
-    : activeSubTab === 'AGEING'
-    ? 'AP Ageing'
-    : 'Statements';
-
-  const pageDescription = isPurchasesRoute
-    ? 'Vendor procurement purchase orders, scope delivery commitments, and subcontractor SOWs'
-    : activeSubTab === 'BILLS'
-    ? 'Vendor bills intake, 3-way matching, multi-tax verification, and due dates management'
-    : activeSubTab === 'PAYMENTS'
-    ? 'Outbound wire transfers, supplier payment settlement vouchers, and remittance tracking'
-    : activeSubTab === 'AGEING'
-    ? 'Payables obligations breakdown across 30, 60, and 90+ days aging cohorts'
-    : activeSubTab === 'STATEMENTS'
-    ? 'Vendor procurement summaries, historical statements, and ledger reconciliations'
-    : 'Vendor procurement PO commitments, 3-way matching AP ledger, and outbound disbursements';
+  const pageTitle = 'Supplier Purchase Orders';
+  const pageBadge = 'Purchases';
+  const pageDescription = 'Vendor procurement purchase orders, scope delivery commitments, and subcontractor SOWs';
 
   if (!loading && !user) {
     return <Navigate to="/login" replace />;
@@ -390,15 +358,14 @@ export const SupplierSideFinance = () => {
             <span>3-Way Match</span>
           </button>
 
-          {canManageFinance && (
-            <button
-              onClick={() => setRecordSupplierPaymentOpen(true)}
-              className="px-3.5 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition shadow-xs flex items-center gap-1.5 active:scale-95"
-            >
-              <span className="material-symbols-outlined text-[16px]">payments</span>
-              <span>+ Record Payment</span>
-            </button>
-          )}
+          <Link
+            to="/finance/supplier-invoices"
+            className="px-3.5 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition shadow-xs flex items-center gap-1.5 active:scale-95"
+          >
+            <span className="material-symbols-outlined text-[16px]">receipt_long</span>
+            <span>Supplier Invoices</span>
+            <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+          </Link>
         </div>
       </div>
 
@@ -410,27 +377,18 @@ export const SupplierSideFinance = () => {
             <span>Finance</span>
           </Link>
           <span className="text-gray-300">/</span>
-          {isPurchasesRoute ? (
-            <span className="text-gray-900 font-bold flex items-center gap-1.5">
-              <span>Purchases</span>
-              <span className="text-gray-300">/</span>
-              <span className="text-indigo-600 font-bold">Supplier POs</span>
-            </span>
-          ) : (
-            <span className="text-gray-900 font-bold flex items-center gap-1.5">
-              <span>Accounts Payable</span>
-              <span className="text-gray-300">/</span>
-              <span className="text-indigo-600 font-bold">{pageTitle}</span>
-              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-md bg-indigo-100 text-indigo-700">AP</span>
-            </span>
-          )}
+          <span className="text-gray-900 font-bold flex items-center gap-1.5">
+            <span>Purchases</span>
+            <span className="text-gray-300">/</span>
+            <span className="text-indigo-600 font-bold">Supplier POs</span>
+          </span>
         </div>
         <div className="flex items-center gap-3">
           <Link
-            to="/finance/client"
-            className="text-xs font-semibold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1"
+            to="/finance/supplier-invoices"
+            className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:underline flex items-center gap-1"
           >
-            <span>Client Side (AR)</span>
+            <span>Accounts Payable (AP)</span>
             <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
           </Link>
           <span className="text-gray-300">|</span>
@@ -456,15 +414,10 @@ export const SupplierSideFinance = () => {
         /* Supplier-Side Workflow Component */
         <FinanceSupplierPOs
           supplierPos={data.supplierPos}
-          paymentsMade={data.paymentsMade || []}
-          activeSubTab={activeSubTab}
-          onTabChange={handleTabChange}
+          canManageFinance={canManageFinance}
           onOpenIssueSupplierPo={() => setIssueSupplierPoOpen(true)}
           onOpenThreeWayMatch={openThreeWayMatch}
-          onOpenRecordSupplierPayment={() => setRecordSupplierPaymentOpen(true)}
           onViewSampleSupplierPo={openSampleSupplierPo}
-          onDeletePayment={handleDeleteSupplierPayment}
-          canManageFinance={canManageFinance}
           onEditSupplierPo={handleOpenEditSupplierPo}
           onVoidSupplierPo={handleOpenVoidSupplierPo}
         />
