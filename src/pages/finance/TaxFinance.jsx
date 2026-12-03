@@ -19,8 +19,10 @@ import { exportToSpreadsheet } from './financeExports';
 export const TAX_REGIMES = {
   UAE: {
     code: 'UAE',
+    isoCode: 'AE',
+    label: 'UAE',
     name: 'United Arab Emirates VAT',
-    country: 'UAE 🇦🇪',
+    country: 'UAE',
     currency: 'AED',
     authority: 'Federal Tax Authority (FTA)',
     standardRate: 5.0,
@@ -30,8 +32,10 @@ export const TAX_REGIMES = {
   },
   KSA: {
     code: 'KSA',
+    isoCode: 'SA',
+    label: 'KSA',
     name: 'Saudi Arabia ZATCA VAT',
-    country: 'KSA 🇸🇦',
+    country: 'KSA',
     currency: 'SAR',
     authority: 'Zakat, Tax and Customs Authority (ZATCA)',
     standardRate: 15.0,
@@ -41,8 +45,10 @@ export const TAX_REGIMES = {
   },
   INDIA: {
     code: 'INDIA',
+    isoCode: 'IN',
+    label: 'India',
     name: 'Indian Goods & Services Tax (GST)',
-    country: 'India 🇮🇳',
+    country: 'India',
     currency: 'INR',
     authority: 'CBIC / GSTN Council',
     standardRate: 18.0,
@@ -56,8 +62,10 @@ export const TAX_REGIMES = {
   },
   USA: {
     code: 'USA',
+    isoCode: 'US',
+    label: 'USA',
     name: 'United States Sales & Corporate Franchise',
-    country: 'USA 🇺🇸',
+    country: 'USA',
     currency: 'USD',
     authority: 'IRS & State Department of Revenue',
     standardRate: 0.0,
@@ -481,34 +489,53 @@ export const TaxFinance = () => {
                 <div
                   key={regime.code}
                   onClick={() => setSelectedRegime(selectedRegime === regime.code ? 'ALL' : regime.code)}
-                  className={`p-4.5 rounded-2xl border cursor-pointer transition shadow-2xs space-y-2.5 ${
+                  className={`p-5 rounded-2xl border cursor-pointer transition-all shadow-xs hover:shadow-sm flex flex-col justify-between h-full ${
                     isSelected
                       ? 'bg-amber-50/70 border-amber-300 ring-2 ring-amber-400/50'
                       : 'bg-white border-gray-200/80 hover:border-amber-200'
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-gray-900 font-display flex items-center gap-1.5">
-                      <span>{regime.country}</span>
-                      <span>{regime.code}</span>
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
-                      {regime.standardRate}% Std
-                    </span>
+                  <div className="space-y-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-extrabold tracking-wide shrink-0 border border-slate-200/70">
+                          {regime.isoCode}
+                        </span>
+                        <div className="min-w-0">
+                          <span className="text-sm font-bold text-gray-900 font-display block leading-tight truncate">
+                            {regime.label}
+                          </span>
+                          <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
+                            {regime.currency}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100/90 text-amber-800 shrink-0">
+                        {regime.standardRate}% Std
+                      </span>
+                    </div>
+
+                    <div className="text-xs text-gray-600 space-y-2.5">
+                      <div>
+                        <span className="text-gray-400 text-[10px] uppercase font-bold tracking-wider block mb-0.5">
+                          Authority
+                        </span>
+                        <span className="font-semibold text-gray-800 leading-snug block">
+                          {regime.authority}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-gray-400 text-[10px] uppercase font-bold tracking-wider block mb-0.5">
+                          Format / Registration
+                        </span>
+                        <span className="font-mono text-gray-700 text-[11px] leading-snug block">
+                          {regime.registrationFormat}
+                        </span>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="text-xs text-gray-600 space-y-1">
-                    <div>
-                      <span className="text-gray-400 text-[10px] uppercase font-bold block">Authority</span>
-                      <span className="font-semibold text-gray-800">{regime.authority}</span>
-                    </div>
-                    <div>
-                      <span className="text-gray-400 text-[10px] uppercase font-bold block">Format / Registration</span>
-                      <span className="font-mono text-gray-800 text-[11px]">{regime.registrationFormat}</span>
-                    </div>
-                  </div>
-
-                  <p className="text-[11px] text-gray-500 leading-snug pt-1 border-t border-gray-100">
+                  <p className="text-[11px] text-gray-500 leading-relaxed pt-3 mt-3.5 border-t border-gray-100">
                     {regime.ruleDescription}
                   </p>
                 </div>

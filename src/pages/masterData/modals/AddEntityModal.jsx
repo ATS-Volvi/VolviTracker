@@ -176,8 +176,8 @@ const CountrySearchSelect = ({ value, onChange }) => {
           setSearchQuery('');
         }}
         className={`w-full px-3.5 py-2.5 border rounded-xl flex items-center justify-between text-left transition font-medium bg-white text-xs ${isOpen
-            ? 'border-blue-500 ring-2 ring-blue-500/20 shadow-xs'
-            : 'border-gray-200 hover:border-gray-300 shadow-2xs'
+          ? 'border-blue-500 ring-2 ring-blue-500/20 shadow-xs'
+          : 'border-gray-200 hover:border-gray-300 shadow-2xs'
           }`}
       >
         <div className="flex items-center gap-2 truncate">
@@ -258,8 +258,8 @@ const CountrySearchSelect = ({ value, onChange }) => {
                   type="button"
                   onClick={() => handleSelectCountry(c)}
                   className={`w-full px-3 py-2 rounded-xl text-left text-xs transition flex items-center justify-between ${isSelected
-                      ? 'bg-blue-50 text-blue-700 font-bold'
-                      : 'hover:bg-gray-50 text-gray-700'
+                    ? 'bg-blue-50 text-blue-700 font-bold'
+                    : 'hover:bg-gray-50 text-gray-700'
                     }`}
                 >
                   <div className="flex items-center gap-2.5 truncate">
@@ -933,7 +933,7 @@ const AddEntityModal = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-fade-in overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[90vh] flex flex-col border border-gray-100 animate-slide-up my-auto overflow-hidden isolate">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col border border-gray-100 animate-slide-up my-auto overflow-hidden isolate">
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           {/* Header */}
           <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/90 shrink-0 rounded-t-2xl">
@@ -969,8 +969,8 @@ const AddEntityModal = ({
                     type="button"
                     onClick={() => setCategory('Client')}
                     className={`py-2 px-3 rounded-lg font-bold transition flex items-center justify-center gap-1.5 ${category === 'Client'
-                        ? 'bg-blue-600 text-white shadow-xs'
-                        : 'text-gray-600 hover:text-gray-900'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-gray-600 hover:text-gray-900'
                       }`}
                   >
                     <span className="material-symbols-outlined text-[16px]">account_circle</span>
@@ -980,8 +980,8 @@ const AddEntityModal = ({
                     type="button"
                     onClick={() => setCategory('Supplier')}
                     className={`py-2 px-3 rounded-lg font-bold transition flex items-center justify-center gap-1.5 ${category === 'Supplier'
-                        ? 'bg-emerald-600 text-white shadow-xs'
-                        : 'text-gray-600 hover:text-gray-900'
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'text-gray-600 hover:text-gray-900'
                       }`}
                   >
                     <span className="material-symbols-outlined text-[16px]">local_shipping</span>
@@ -997,8 +997,8 @@ const AddEntityModal = ({
                     type="button"
                     onClick={() => setClassification('Domestic')}
                     className={`py-2 px-3 rounded-lg font-bold transition flex items-center justify-center gap-1.5 ${classification === 'Domestic'
-                        ? 'bg-gray-900 text-white shadow-xs'
-                        : 'text-gray-600 hover:text-gray-900'
+                      ? 'bg-gray-900 text-white shadow-xs'
+                      : 'text-gray-600 hover:text-gray-900'
                       }`}
                   >
                     <span className="material-symbols-outlined text-[16px]">home</span>
@@ -1008,8 +1008,8 @@ const AddEntityModal = ({
                     type="button"
                     onClick={() => setClassification('International')}
                     className={`py-2 px-3 rounded-lg font-bold transition flex items-center justify-center gap-1.5 ${classification === 'International'
-                        ? 'bg-gray-900 text-white shadow-xs'
-                        : 'text-gray-600 hover:text-gray-900'
+                      ? 'bg-gray-900 text-white shadow-xs'
+                      : 'text-gray-600 hover:text-gray-900'
                       }`}
                   >
                     <span className="material-symbols-outlined text-[16px]">public</span>
@@ -1093,8 +1093,8 @@ const AddEntityModal = ({
                         type="button"
                         onClick={() => setTaxScheme(scheme.id)}
                         className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition flex items-center gap-1 ${taxScheme === scheme.id
-                            ? 'bg-blue-600 text-white shadow-xs'
-                            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+                          ? 'bg-blue-600 text-white shadow-xs'
+                          : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
                           }`}
                       >
                         <span className="material-symbols-outlined text-[12px]">{scheme.icon}</span>
@@ -1105,13 +1105,13 @@ const AddEntityModal = ({
                 </div>
 
                 {/* Row 1: Primary Tax Identifier & Commercial Registration */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-gray-700 font-medium text-[11px] flex items-center gap-1">
-                        <span>{taxInfo.label}</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
+                  <div className="flex flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <label className="text-gray-700 font-medium text-[11px] leading-snug">
+                        {taxInfo.label}
                       </label>
-                      <span className="text-[9px] font-bold uppercase tracking-wider bg-blue-100/70 text-blue-700 px-1.5 py-0.2 rounded font-mono">
+                      <span className="text-[9px] font-bold uppercase tracking-wider bg-blue-100/70 text-blue-700 px-1.5 py-0.5 rounded font-mono shrink-0 whitespace-nowrap">
                         {taxInfo.badge}
                       </span>
                     </div>
@@ -1120,36 +1120,36 @@ const AddEntityModal = ({
                       placeholder={taxInfo.placeholder}
                       value={taxIdInput}
                       onChange={(e) => setTaxIdInput(e.target.value)}
-                      className="w-full px-3.5 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white font-mono text-xs"
+                      className="w-full h-[38px] px-3.5 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white font-mono text-xs"
                     />
                   </div>
 
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-gray-700 font-medium text-[11px]">
+                  <div className="flex flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <label className="text-gray-700 font-medium text-[11px] leading-snug">
                         {taxInfo.regLabel}
                       </label>
-                      <span className="text-[9px] text-gray-400">Registry / License</span>
+                      <span className="text-[10px] text-gray-400 shrink-0 whitespace-nowrap">Registry / License</span>
                     </div>
                     <input
                       type="text"
                       placeholder={taxInfo.regPlaceholder}
                       value={registrationNumber}
                       onChange={(e) => setRegistrationNumber(e.target.value)}
-                      className="w-full px-3.5 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white font-mono text-xs"
+                      className="w-full h-[38px] px-3.5 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white font-mono text-xs"
                     />
                   </div>
                 </div>
 
                 {/* Row 2: Global Corporate Identifiers & Sovereign Tax Authority */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-gray-700 font-medium text-[11px] flex items-center gap-1">
-                        <span className="material-symbols-outlined text-[14px] text-indigo-600">corporate_fare</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
+                  <div className="flex flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <label className="text-gray-700 font-medium text-[11px] leading-snug flex items-center gap-1">
+                        <span className="material-symbols-outlined text-[14px] text-indigo-600 shrink-0">corporate_fare</span>
                         <span>Global Entity ID (LEI / D-U-N-S®)</span>
                       </label>
-                      <span className="text-[9px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 px-1.5 py-0.2 rounded border border-indigo-200/50">
+                      <span className="text-[9px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded border border-indigo-200/50 shrink-0 whitespace-nowrap">
                         ISO 17442 / D&B
                       </span>
                     </div>
@@ -1158,41 +1158,43 @@ const AddEntityModal = ({
                       placeholder="e.g. 5493006MHB84DD0ZWV18 or 12-345-6789"
                       value={globalEntityId}
                       onChange={(e) => setGlobalEntityId(e.target.value)}
-                      className="w-full px-3.5 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white font-mono text-xs"
+                      className="w-full h-[38px] px-3.5 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white font-mono text-xs"
                     />
                   </div>
 
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-gray-700 font-medium text-[11px] flex items-center gap-1">
-                        <span className="material-symbols-outlined text-[14px] text-blue-600">account_balance</span>
+                  <div className="flex flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <label className="text-gray-700 font-medium text-[11px] leading-snug flex items-center gap-1">
+                        <span className="material-symbols-outlined text-[14px] text-blue-600 shrink-0">account_balance</span>
                         <span>Issuing Sovereign Tax Authority</span>
                       </label>
-                      <span className="text-[9px] text-gray-400">Jurisdiction Body</span>
+                      <span className="text-[10px] text-gray-400 shrink-0 whitespace-nowrap">Jurisdiction Body</span>
                     </div>
                     <input
                       type="text"
                       placeholder={taxInfo.defaultAuthority}
                       value={taxAuthority}
                       onChange={(e) => setTaxAuthority(e.target.value)}
-                      className="w-full px-3.5 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white text-xs"
+                      className="w-full h-[38px] px-3.5 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white text-xs"
                     />
                   </div>
                 </div>
 
                 {/* Row 3: Status and Validity */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-0.5">
-                  <div>
-                    <label className="block text-gray-700 font-medium mb-1.5 text-[11px]">
-                      KYC Verification Standing
-                    </label>
-                    <div className="grid grid-cols-3 gap-1.5 p-1 bg-white rounded-xl border border-gray-200">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch pt-0.5">
+                  <div className="flex flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <label className="text-gray-700 font-medium text-[11px] leading-snug">
+                        KYC Verification Standing
+                      </label>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5 p-1 h-[38px] bg-white rounded-xl border border-gray-200 items-center">
                       <button
                         type="button"
                         onClick={() => setKycStatus('Verified')}
-                        className={`py-1.5 px-2 rounded-lg font-bold text-[10px] transition flex items-center justify-center gap-1 ${kycStatus === 'Verified'
-                            ? 'bg-emerald-600 text-white shadow-xs'
-                            : 'text-gray-600 hover:text-gray-900'
+                        className={`h-full px-2 rounded-lg font-bold text-[10px] transition flex items-center justify-center gap-1 ${kycStatus === 'Verified'
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'text-gray-600 hover:text-gray-900'
                           }`}
                       >
                         <span className="material-symbols-outlined text-[13px]">check_circle</span>
@@ -1201,9 +1203,9 @@ const AddEntityModal = ({
                       <button
                         type="button"
                         onClick={() => setKycStatus('Pending Verification')}
-                        className={`py-1.5 px-2 rounded-lg font-bold text-[10px] transition flex items-center justify-center gap-1 ${kycStatus === 'Pending Verification'
-                            ? 'bg-amber-500 text-white shadow-xs'
-                            : 'text-gray-600 hover:text-gray-900'
+                        className={`h-full px-2 rounded-lg font-bold text-[10px] transition flex items-center justify-center gap-1 ${kycStatus === 'Pending Verification'
+                          ? 'bg-amber-500 text-white shadow-xs'
+                          : 'text-gray-600 hover:text-gray-900'
                           }`}
                       >
                         <span className="material-symbols-outlined text-[13px]">hourglass_empty</span>
@@ -1212,9 +1214,9 @@ const AddEntityModal = ({
                       <button
                         type="button"
                         onClick={() => setKycStatus('Under Review')}
-                        className={`py-1.5 px-2 rounded-lg font-bold text-[10px] transition flex items-center justify-center gap-1 ${kycStatus === 'Under Review'
-                            ? 'bg-blue-600 text-white shadow-xs'
-                            : 'text-gray-600 hover:text-gray-900'
+                        className={`h-full px-2 rounded-lg font-bold text-[10px] transition flex items-center justify-center gap-1 ${kycStatus === 'Under Review'
+                          ? 'bg-blue-600 text-white shadow-xs'
+                          : 'text-gray-600 hover:text-gray-900'
                           }`}
                       >
                         <span className="material-symbols-outlined text-[13px]">sync</span>
@@ -1223,12 +1225,12 @@ const AddEntityModal = ({
                     </div>
                   </div>
 
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-gray-700 font-medium text-[11px]">
+                  <div className="flex flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <label className="text-gray-700 font-medium text-[11px] leading-snug">
                         Document Expiry / Validity
                       </label>
-                      <label className="flex items-center gap-1 text-[10px] text-gray-500 cursor-pointer select-none">
+                      <label className="flex items-center gap-1.5 text-[10px] text-gray-500 cursor-pointer select-none shrink-0 whitespace-nowrap">
                         <input
                           type="checkbox"
                           checked={isPermanentKyc}
@@ -1239,67 +1241,67 @@ const AddEntityModal = ({
                       </label>
                     </div>
                     {isPermanentKyc ? (
-                      <div className="w-full px-3 py-1.5 bg-emerald-50/70 border border-emerald-200/70 rounded-xl text-emerald-800 text-[11px] font-medium flex items-center gap-1.5">
-                        <span className="material-symbols-outlined text-emerald-600 text-[15px]">all_inclusive</span>
-                        <span>Permanent Valid Regulatory Credential</span>
+                      <div className="w-full h-[38px] px-3 bg-emerald-50/70 border border-emerald-200/70 rounded-xl text-emerald-800 text-[11px] font-medium flex items-center gap-1.5">
+                        <span className="material-symbols-outlined text-emerald-600 text-[15px] shrink-0">all_inclusive</span>
+                        <span className="whitespace-nowrap">Permanent Valid Regulatory Credential</span>
                       </div>
                     ) : (
                       <input
                         type="date"
                         value={kycExpiry}
                         onChange={(e) => setKycExpiry(e.target.value)}
-                        className="w-full px-3 py-1.5 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white text-xs"
+                        className="w-full h-[38px] px-3 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white text-xs"
                       />
                     )}
                   </div>
                 </div>
 
                 {/* Row 4: International Compliance & Sanctions Screening */}
-                <div className="p-2.5 bg-white rounded-xl border border-gray-200/80 space-y-1.5">
-                  <div className="flex items-center justify-between">
+                <div className="p-3 bg-white rounded-xl border border-gray-200/80 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[10px] font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1">
                       <span className="material-symbols-outlined text-emerald-600 text-[13px]">policy</span>
                       <span>International Compliance & Screening</span>
                     </span>
-                    <span className="text-[9px] text-emerald-700 bg-emerald-50 px-2 py-0.2 rounded font-bold border border-emerald-200/60">
+                    <span className="text-[9px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-bold border border-emerald-200/60 shrink-0 whitespace-nowrap">
                       Global Standards (OFAC / UN / EU)
                     </span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-0.5">
-                    <label className="flex items-center gap-2 p-1.5 rounded-lg bg-gray-50/80 hover:bg-gray-100/70 border border-gray-200/60 cursor-pointer transition select-none text-[11px]">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-0.5">
+                    <label className="flex items-center gap-2.5 p-2 rounded-lg bg-gray-50/80 hover:bg-gray-100/70 border border-gray-200/60 cursor-pointer transition select-none text-[11px]">
                       <input
                         type="checkbox"
                         checked={amlScreened}
                         onChange={(e) => setAmlScreened(e.target.checked)}
                         className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500 w-3.5 h-3.5 shrink-0"
                       />
-                      <div className="flex flex-col truncate">
-                        <span className="font-semibold text-gray-800 truncate">AML & Sanctions Cleared</span>
-                        <span className="text-[9px] text-gray-400 truncate">OFAC / EU / UN check</span>
+                      <div className="flex flex-col min-w-0">
+                        <span className="font-semibold text-gray-800 leading-tight">AML & Sanctions Cleared</span>
+                        <span className="text-[9px] text-gray-400 leading-tight mt-0.5">OFAC / EU / UN check</span>
                       </div>
                     </label>
-                    <label className="flex items-center gap-2 p-1.5 rounded-lg bg-gray-50/80 hover:bg-gray-100/70 border border-gray-200/60 cursor-pointer transition select-none text-[11px]">
+                    <label className="flex items-center gap-2.5 p-2 rounded-lg bg-gray-50/80 hover:bg-gray-100/70 border border-gray-200/60 cursor-pointer transition select-none text-[11px]">
                       <input
                         type="checkbox"
                         checked={uboVerified}
                         onChange={(e) => setUboVerified(e.target.checked)}
                         className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-3.5 h-3.5 shrink-0"
                       />
-                      <div className="flex flex-col truncate">
-                        <span className="font-semibold text-gray-800 truncate">UBO Documented</span>
-                        <span className="text-[9px] text-gray-400 truncate">Beneficial ownership</span>
+                      <div className="flex flex-col min-w-0">
+                        <span className="font-semibold text-gray-800 leading-tight">UBO Documented</span>
+                        <span className="text-[9px] text-gray-400 leading-tight mt-0.5">Beneficial ownership</span>
                       </div>
                     </label>
-                    <label className="flex items-center gap-2 p-1.5 rounded-lg bg-gray-50/80 hover:bg-gray-100/70 border border-gray-200/60 cursor-pointer transition select-none text-[11px]">
+                    <label className="flex items-center gap-2.5 p-2 rounded-lg bg-gray-50/80 hover:bg-gray-100/70 border border-gray-200/60 cursor-pointer transition select-none text-[11px]">
                       <input
                         type="checkbox"
                         checked={taxResidencyActive}
                         onChange={(e) => setTaxResidencyActive(e.target.checked)}
                         className="rounded border-gray-300 text-purple-600 focus:ring-purple-500 w-3.5 h-3.5 shrink-0"
                       />
-                      <div className="flex flex-col truncate">
-                        <span className="font-semibold text-gray-800 truncate">Tax Treaty / TRC Form</span>
-                        <span className="text-[9px] text-gray-400 truncate">W-8 / W-9 / Residency</span>
+                      <div className="flex flex-col min-w-0">
+                        <span className="font-semibold text-gray-800 leading-tight">Tax Treaty / TRC Form</span>
+                        <span className="text-[9px] text-gray-400 leading-tight mt-0.5">W-8 / W-9 / Residency</span>
                       </div>
                     </label>
                   </div>
@@ -1345,8 +1347,8 @@ const AddEntityModal = ({
                   onDrop={handleDrop}
                   onClick={() => fileInputRef.current?.click()}
                   className={`p-4 rounded-2xl border-2 border-dashed transition text-center cursor-pointer flex flex-col items-center justify-center gap-1.5 group ${isDragOver
-                      ? 'border-blue-500 bg-blue-50/80 scale-[1.01]'
-                      : 'border-gray-300 hover:border-blue-400 bg-white hover:bg-blue-50/20 shadow-2xs'
+                    ? 'border-blue-500 bg-blue-50/80 scale-[1.01]'
+                    : 'border-gray-300 hover:border-blue-400 bg-white hover:bg-blue-50/20 shadow-2xs'
                     }`}
                 >
                   <div className="w-10 h-10 rounded-2xl bg-blue-50 group-hover:bg-blue-100 text-blue-600 flex items-center justify-center transition shadow-2xs">

@@ -1,6 +1,4 @@
 import React, { createContext, useState, useEffect, useContext, useCallback, useRef } from 'react';
-import { seedData } from './seed';
-import { seedDocs } from './seedDocs';
 import {
   isCloudSyncEnabled,
   fetchInitialData,
@@ -70,11 +68,11 @@ const cascadeParentAssignees = (tasksList) => {
 
 export const DataProvider = ({ children }) => {
   const [data, setData] = useState(() => {
-    let initialEmployees = seedData.employees || [];
-    let initialProjects = seedData.projects || [];
-    let initialTasks = seedData.tasks || [];
-    let initialMeetings = seedData.meetings || [];
-    let initialDocs = seedDocs || [];
+    let initialEmployees = [];
+    let initialProjects = [];
+    let initialTasks = [];
+    let initialMeetings = [];
+    let initialDocs = [];
 
     try {
       const storedDeletedIds = (() => {
@@ -94,28 +92,26 @@ export const DataProvider = ({ children }) => {
             initialEmployees = parsed.filter(e => e && !storedDeletedIds.has(String(e.id)) && (!e.email || !storedDeletedIds.has(e.email.toLowerCase().trim())));
           }
         } catch {}
-      } else {
-        initialEmployees = (seedData.employees || []).filter(e => e && !storedDeletedIds.has(String(e.id)) && (!e.email || !storedDeletedIds.has(e.email.toLowerCase().trim())));
       }
       const projRaw = localStorage.getItem('projects');
       if (projRaw) {
         const parsed = JSON.parse(projRaw);
-        if (Array.isArray(parsed) && parsed.length > 0) initialProjects = parsed;
+        if (Array.isArray(parsed)) initialProjects = parsed;
       }
       const taskRaw = localStorage.getItem('tasks');
       if (taskRaw) {
         const parsed = JSON.parse(taskRaw);
-        if (Array.isArray(parsed) && parsed.length > 0) initialTasks = parsed;
+        if (Array.isArray(parsed)) initialTasks = parsed;
       }
       const meetRaw = localStorage.getItem('meetings');
       if (meetRaw) {
         const parsed = JSON.parse(meetRaw);
-        if (Array.isArray(parsed) && parsed.length > 0) initialMeetings = parsed;
+        if (Array.isArray(parsed)) initialMeetings = parsed;
       }
       const docsRaw = localStorage.getItem('docs');
       if (docsRaw) {
         const parsed = JSON.parse(docsRaw);
-        if (Array.isArray(parsed) && parsed.length > 0) initialDocs = parsed;
+        if (Array.isArray(parsed)) initialDocs = parsed;
       }
     } catch {}
 
@@ -270,16 +266,6 @@ export const DataProvider = ({ children }) => {
           };
         });
 
-        for (const lt of localTasks) {
-          if (!lt || !lt.id) continue;
-          if (deletedTaskIds.current.has(lt.id)) continue;
-          const exists = mergedTasks.some(mt => String(mt.id) === String(lt.id));
-          if (!exists) {
-            mergedTasks.push(lt);
-            apiCreateTask(lt).catch(e => console.error('[Cloud Sync] Failed to sync local task to Neon:', e));
-          }
-        }
-
         remoteTasks = mergedTasks;
 
         // Filter out any locally deleted tasks that remote Neon might still be returning
@@ -287,39 +273,13 @@ export const DataProvider = ({ children }) => {
           remoteTasks = remoteTasks.filter(rt => !deletedTaskIds.current.has(rt.id));
         }
 
-        // Automatic Local-to-Cloud Sync:
-        // If the device has custom user projects (e.g. "CRM for FACE co", "ATS")
-        // that are not yet in Neon DB, push them to Neon DB so all devices share them!
-        if (isInitial) {
-          const localProjects = dataRef.current.projects || [];
-          const localTasks = dataRef.current.tasks || [];
-
-          for (const lp of localProjects) {
-            const exists = remoteProjects.some(rp => rp.id === lp.id || rp.name?.toLowerCase().trim() === lp.name?.toLowerCase().trim());
-            const isDemo = ['Public launch of iOS app', 'Revamp new hire onboarding', 'Quarterly sales planning'].includes(lp.name);
-            if (!exists && !isDemo && lp.name) {
-              console.log('[Cloud Sync] Uploading active user project to Neon DB:', lp.name);
-              const relatedTasks = localTasks.filter(t => t.projectId === lp.id);
-              try {
-                const created = await apiCreateProject(lp, relatedTasks);
-                if (created) {
-                  remoteProjects.push(created);
-                  remoteTasks.push(...relatedTasks);
-                }
-              } catch (e) {
-                console.error('[Cloud Sync] Failed to upload local project:', e);
-              }
-            }
-          }
-        }
-
         const cascadedRemoteTasks = cascadeParentAssignees(remoteTasks);
         const nextData = {
           employees: remoteEmployees,
           projects: remoteProjects,
           tasks: cascadedRemoteTasks,
-          meetings: remoteMeetings.length > 0 ? remoteMeetings : (seedData.meetings || []),
-          docs: remoteDocs.length > 0 ? remoteDocs : (dataRef.current.docs || seedDocs || [])
+          meetings: remoteMeetings,
+          docs: remoteDocs
         };
 
         // Standardize projects to 0-100 & progress 0 = Not started
@@ -351,7 +311,7 @@ export const DataProvider = ({ children }) => {
     }
   }, [saveLocalMultiple]);
 
-  // Initial load: Load local cache immediately, then hydrate from Neon PostgreSQL if on Vercel
+  // Initial load: Load local cache immediately, then hydrate from Neon PostgreSQL
   useEffect(() => {
     const loaded = {};
     ['employees', 'projects', 'tasks', 'meetings', 'docs'].forEach(key => {
@@ -359,24 +319,19 @@ export const DataProvider = ({ children }) => {
       if (stored) {
         try {
           const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            loaded[key] = parsed;
-          } else {
-            loaded[key] = key === 'docs' ? seedDocs : (seedData[key] || []);
-          }
+          loaded[key] = Array.isArray(parsed) ? parsed : [];
         } catch {
-          loaded[key] = key === 'docs' ? seedDocs : (seedData[key] || []);
+          loaded[key] = [];
         }
       } else {
-        loaded[key] = key === 'docs' ? seedDocs : (seedData[key] || []);
+        loaded[key] = [];
       }
     });
 
     // Auto-cascade parent assignees to all subtasks & sub-subtasks
-    const rawLoadedTasks = Array.isArray(loaded.tasks) && loaded.tasks.length > 0 ? loaded.tasks : seedData.tasks;
+    const rawLoadedTasks = Array.isArray(loaded.tasks) ? loaded.tasks : [];
     const initialTasks = cascadeParentAssignees(rawLoadedTasks).map(t => {
       if (t.status === 'Done' && !t.completedDate) {
-        // Permanently freeze legacy completed tasks so their completedDate never dynamically mirrors dueDate
         return { ...t, completedDate: t.completedDate || t.dueDate || t.createdDate || '2026-09-22' };
       }
       return t;
@@ -392,20 +347,9 @@ export const DataProvider = ({ children }) => {
     })();
     deletedEmployeeIds.current = currentDeletedEmployeeIds;
 
-    const initialEmployeesRaw = (Array.isArray(loaded.employees) ? [...loaded.employees] : [...seedData.employees])
+    const initialEmployeesRaw = (Array.isArray(loaded.employees) ? [...loaded.employees] : [])
       .filter(e => e && !currentDeletedEmployeeIds.has(String(e.id)) && (!e.email || !currentDeletedEmployeeIds.has(e.email.toLowerCase().trim())));
 
-    const hasStoredEmployees = localStorage.getItem('employees') !== null;
-    if (!hasStoredEmployees) {
-      (seedData.employees || []).forEach(se => {
-        const seId = String(se.id);
-        const seEmail = (se.email || '').toLowerCase().trim();
-        if (currentDeletedEmployeeIds.has(seId) || currentDeletedEmployeeIds.has(seEmail)) return;
-        if (!initialEmployeesRaw.some(le => String(le.id) === seId || (le.email && le.email.toLowerCase().trim() === seEmail))) {
-          initialEmployeesRaw.push(se);
-        }
-      });
-    }
     const loadedEmployees = initialEmployeesRaw.map(emp => ({
       ...emp,
       userType: emp.userType || 'internal',
@@ -413,31 +357,13 @@ export const DataProvider = ({ children }) => {
       organization: emp.organization || (emp.userType === 'external' ? '' : 'Volvitech')
     }));
 
-    // Merge seed projects and ensure createdBy field
-    const hasStoredProjects = localStorage.getItem('projects') !== null;
-    const rawProjects = Array.isArray(loaded.projects) && loaded.projects.length > 0 ? loaded.projects : seedData.projects;
+    const rawProjects = Array.isArray(loaded.projects) ? loaded.projects : [];
     const loadedProjects = rawProjects.map(p => ({
       ...p,
-      createdBy: p.createdBy !== undefined && p.createdBy !== '' ? p.createdBy : (p.id === 'p4' ? '5' : '1'),
-      projectManagerId: p.projectManagerId || p.createdBy || (p.id === 'p4' ? '5' : '1'),
+      createdBy: p.createdBy !== undefined && p.createdBy !== '' ? p.createdBy : '1',
+      projectManagerId: p.projectManagerId || p.createdBy || '1',
       projectManagerName: p.projectManagerName || ''
     }));
-    if (!hasStoredProjects) {
-      (seedData.projects || []).forEach(sp => {
-        if (!loadedProjects.some(lp => lp.id === sp.id)) {
-          loadedProjects.push({ ...sp, createdBy: sp.createdBy || (sp.id === 'p4' ? '5' : '1') });
-        }
-      });
-    }
-
-    const hasStoredTasks = localStorage.getItem('tasks') !== null;
-    if (!hasStoredTasks) {
-      (seedData.tasks || []).forEach(st => {
-        if (!initialTasks.some(lt => lt.id === st.id)) {
-          initialTasks.push(st);
-        }
-      });
-    }
 
     saveLocalMultiple({ employees: loadedEmployees, projects: loadedProjects, tasks: initialTasks });
 
@@ -445,8 +371,8 @@ export const DataProvider = ({ children }) => {
       employees: loadedEmployees,
       projects: loadedProjects,
       tasks: initialTasks,
-      meetings: Array.isArray(loaded.meetings) && loaded.meetings.length > 0 ? loaded.meetings : seedData.meetings,
-      docs: Array.isArray(loaded.docs) && loaded.docs.length > 0 ? loaded.docs : seedDocs
+      meetings: Array.isArray(loaded.meetings) ? loaded.meetings : [],
+      docs: Array.isArray(loaded.docs) ? loaded.docs : []
     });
 
     // In local dev: stay strictly on local storage. In production on Vercel: hydrate & poll Neon DB.
@@ -962,7 +888,7 @@ export const DataProvider = ({ children }) => {
     if (currentEmployees.length === 0) {
       currentEmployees = Array.isArray(dataRef.current?.employees) && dataRef.current.employees.length > 0
         ? dataRef.current.employees
-        : (Array.isArray(data.employees) ? data.employees : (seedData.employees || []));
+        : (Array.isArray(data.employees) ? data.employees : []);
     }
 
     const nextEmployees = [
@@ -1160,14 +1086,14 @@ export const DataProvider = ({ children }) => {
     updateDoc(id, { isPinned: !doc.isPinned });
   };
 
-  const getEmployee = (id) => (Array.isArray(data.employees) ? data.employees : seedData.employees).find(e => String(e.id) === String(id)) || null;
-  const getProjectTasks = (projectId) => (Array.isArray(data.tasks) ? data.tasks : seedData.tasks).filter(t => t.projectId === projectId);
+  const getEmployee = (id) => (Array.isArray(data.employees) ? data.employees : []).find(e => String(e.id) === String(id)) || null;
+  const getProjectTasks = (projectId) => (Array.isArray(data.tasks) ? data.tasks : []).filter(t => t.projectId === projectId);
 
   const safeEmployees = Array.isArray(data.employees) ? data.employees : [];
-  const safeProjects = Array.isArray(data.projects) ? data.projects : (seedData.projects || []);
-  const safeTasks = Array.isArray(data.tasks) ? data.tasks : (seedData.tasks || []);
-  const safeMeetings = Array.isArray(data.meetings) ? data.meetings : (seedData.meetings || []);
-  const safeDocs = Array.isArray(data.docs) && data.docs.length > 0 ? data.docs : (seedDocs || []);
+  const safeProjects = Array.isArray(data.projects) ? data.projects : [];
+  const safeTasks = Array.isArray(data.tasks) ? data.tasks : [];
+  const safeMeetings = Array.isArray(data.meetings) ? data.meetings : [];
+  const safeDocs = Array.isArray(data.docs) ? data.docs : [];
 
   const value = {
     ...data,

@@ -196,9 +196,8 @@ const FinanceSupplierPOs = ({
                         </td>
 
                         <td className="py-3.5 px-4 text-right font-mono">
-                          <span className={`block font-bold ${
-                            spo.remainingHeadroomUsd <= 0 ? 'text-rose-600 font-extrabold' : 'text-emerald-700'
-                          }`}>
+                          <span className={`block font-bold ${spo.remainingHeadroomUsd <= 0 ? 'text-rose-600 font-extrabold' : 'text-emerald-700'
+                            }`}>
                             ${spo.remainingHeadroomUsd?.toLocaleString()}
                           </span>
                           <span className="text-[10px] text-gray-400 block">Available</span>
@@ -209,14 +208,13 @@ const FinanceSupplierPOs = ({
                         </td>
 
                         <td className="py-3.5 px-4 text-center">
-                          <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                            spo.status === 'Active' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
+                          <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${spo.status === 'Active' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
                             spo.status === 'Completed' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
-                            spo.status === 'Exhausted' ? 'bg-purple-50 text-purple-700 border border-purple-200' :
-                            spo.status === 'Draft' ? 'bg-slate-100 text-slate-700 border border-slate-200' :
-                            spo.status === 'Void' ? 'bg-rose-50 text-rose-700 border border-rose-200 line-through' :
-                            'bg-gray-100 text-gray-700 border border-gray-200'
-                          }`}>
+                              spo.status === 'Exhausted' ? 'bg-purple-50 text-purple-700 border border-purple-200' :
+                                spo.status === 'Draft' ? 'bg-slate-100 text-slate-700 border border-slate-200' :
+                                  spo.status === 'Void' ? 'bg-rose-50 text-rose-700 border border-rose-200 line-through' :
+                                    'bg-gray-100 text-gray-700 border border-gray-200'
+                            }`}>
                             {spo.status}
                           </span>
                         </td>

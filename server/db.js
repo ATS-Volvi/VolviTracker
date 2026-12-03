@@ -1133,22 +1133,24 @@ export async function initDb() {
       await sql`CREATE INDEX IF NOT EXISTS idx_supplier_invoices_supplier ON supplier_invoices(supplier_name);`;
       await sql`CREATE INDEX IF NOT EXISTS idx_supplier_invoices_po ON supplier_invoices(supplier_po_number);`;
 
-      const sinvCount = await sql`SELECT COUNT(*)::int as count FROM supplier_invoices;`;
-      if (sinvCount[0]?.count === 0 && seedFinance.INITIAL_SUPPLIER_INVOICES) {
-        for (const sinv of seedFinance.INITIAL_SUPPLIER_INVOICES) {
-          await sql`
-            INSERT INTO supplier_invoices (
-              id, invoice_number, supplier_po_id, supplier_po_number, supplier_name,
-              issue_date, due_date, amount_native, currency, exchange_rate, amount_usd,
-              tax_percent, paid_usd, balance_usd, status, match_status, milestone_or_item, notes
-            ) VALUES (
-              ${sinv.id}, ${sinv.invoiceNumber}, ${sinv.supplierPoId || ''}, ${sinv.supplierPoNumber || ''},
-              ${sinv.supplierName}, ${sinv.issueDate || ''}, ${sinv.dueDate || ''}, ${sinv.amountNative || 0},
-              ${sinv.currency || 'USD'}, ${sinv.exchangeRate || 1.0}, ${sinv.amountUsd || 0},
-              ${sinv.taxPercent || 0}, ${sinv.paidUsd || 0}, ${sinv.balanceUsd || 0},
-              ${sinv.status || 'Unpaid'}, ${sinv.matchStatus || 'Pending'}, ${sinv.milestoneOrItem || ''}, ${sinv.notes || ''}
-            ) ON CONFLICT (id) DO NOTHING;
-          `;
+      if (process.env.SEED_FINANCE === 'true') {
+        const sinvCount = await sql`SELECT COUNT(*)::int as count FROM supplier_invoices;`;
+        if (sinvCount[0]?.count === 0 && seedFinance.INITIAL_SUPPLIER_INVOICES) {
+          for (const sinv of seedFinance.INITIAL_SUPPLIER_INVOICES) {
+            await sql`
+              INSERT INTO supplier_invoices (
+                id, invoice_number, supplier_po_id, supplier_po_number, supplier_name,
+                issue_date, due_date, amount_native, currency, exchange_rate, amount_usd,
+                tax_percent, paid_usd, balance_usd, status, match_status, milestone_or_item, notes
+              ) VALUES (
+                ${sinv.id}, ${sinv.invoiceNumber}, ${sinv.supplierPoId || ''}, ${sinv.supplierPoNumber || ''},
+                ${sinv.supplierName}, ${sinv.issueDate || ''}, ${sinv.dueDate || ''}, ${sinv.amountNative || 0},
+                ${sinv.currency || 'USD'}, ${sinv.exchangeRate || 1.0}, ${sinv.amountUsd || 0},
+                ${sinv.taxPercent || 0}, ${sinv.paidUsd || 0}, ${sinv.balanceUsd || 0},
+                ${sinv.status || 'Unpaid'}, ${sinv.matchStatus || 'Pending'}, ${sinv.milestoneOrItem || ''}, ${sinv.notes || ''}
+              ) ON CONFLICT (id) DO NOTHING;
+            `;
+          }
         }
       }
 
