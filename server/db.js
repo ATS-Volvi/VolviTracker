@@ -1802,6 +1802,12 @@ export async function createTaskRecord(task) {
   const assigneeIdsJson = JSON.stringify(Array.isArray(task.assigneeIds) ? task.assigneeIds : []);
   const assigneeId = (task.assigneeIds && task.assigneeIds[0]) || task.assigneeId || '';
   const projectId = task.projectId || '';
+  if (projectId) {
+    const existingProj = await sql`SELECT id FROM projects WHERE id = ${projectId} LIMIT 1`;
+    if (existingProj.length === 0) {
+      throw new Error(`Cannot create task: project "${projectId}" does not exist.`);
+    }
+  }
   const parentId = task.parentId ? String(task.parentId) : null;
   const sprintPhase = task.sprintPhase || task.sprint_phase || '';
   let sprintId = task.sprintId || task.sprint_id || '';

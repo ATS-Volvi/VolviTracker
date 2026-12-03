@@ -38,12 +38,13 @@ export const Dashboard = () => {
       ? allProjects.filter(p => String(p.projectManagerId || p.createdBy || '') === String(user?.id) || (Array.isArray(p.assigneeIds) && p.assigneeIds.some(aid => String(aid) === String(user?.id))))
       : allProjects.filter(p => (Array.isArray(p.assigneeIds) && p.assigneeIds.some(aid => String(aid) === String(user?.id))) || String(p.assigneeId) === String(user?.id)));
 
-  // Subsequent tasks which come under those accessible projects
+  // Subsequent tasks which come under those accessible projects (exclude orphaned tasks whose project was deleted)
+  const accessibleProjectIds = new Set(baseProjects.map(p => String(p.id)));
   const baseTasks = isAdmin
-    ? allTasks
+    ? allTasks.filter(t => !t.projectId || accessibleProjectIds.has(String(t.projectId)))
     : (isProjectManager
-      ? allTasks.filter(t => baseProjects.some(p => String(p.id) === String(t.projectId)))
-      : allTasks.filter(t => (Array.isArray(t.assigneeIds) && t.assigneeIds.some(aid => String(aid) === String(user?.id))) || String(t.assigneeId) === String(user?.id)));
+      ? allTasks.filter(t => accessibleProjectIds.has(String(t.projectId)))
+      : allTasks.filter(t => (!t.projectId || accessibleProjectIds.has(String(t.projectId))) && ((Array.isArray(t.assigneeIds) && t.assigneeIds.some(aid => String(aid) === String(user?.id))) || String(t.assigneeId) === String(user?.id))));
 
   const [searchParams, setSearchParams] = useSearchParams();
   const currentTabParam = searchParams.get('tab');
