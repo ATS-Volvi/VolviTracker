@@ -623,26 +623,26 @@ export const ProjectKpiDisplay = ({
       </div>
 
       {/* 2. ROW OF 4 ANALYTICAL CARDS */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-4">
         {/* Card 1: PRIORITY STATUS OVERVIEW */}
         <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between overflow-hidden">
           <div className="p-4 sm:p-5">
             {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 uppercase tracking-wider">
-                <span className="material-symbols-outlined text-[16px] text-blue-600">pie_chart</span>
-                <span>Priority Status Overview</span>
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 uppercase tracking-wider min-w-0">
+                <span className="material-symbols-outlined text-[16px] text-blue-600 shrink-0">pie_chart</span>
+                <span className="leading-tight">Priority Status Overview</span>
               </div>
-              <span className="text-[11px] font-semibold text-slate-500 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-full">
+              <span className="text-[11px] font-semibold text-slate-500 bg-slate-50 border border-slate-200 px-2.5 py-0.5 rounded-full shrink-0 whitespace-nowrap">
                 {metrics.total} Total
               </span>
             </div>
 
             {/* Donut Chart + Legend */}
-            <div className="mt-4 flex items-center justify-between gap-4">
+            <div className="mt-4 flex items-center justify-between gap-3">
               {/* SVG Donut */}
-              <div className="relative w-[102px] h-[102px] shrink-0 flex items-center justify-center">
-                <svg className="w-[102px] h-[102px] -rotate-90" viewBox="0 0 100 100">
+              <div className="relative w-[88px] h-[88px] shrink-0 flex items-center justify-center">
+                <svg className="w-[88px] h-[88px] -rotate-90" viewBox="0 0 100 100">
                   <circle cx="50" cy="50" r={radius} fill="none" stroke="#f1f5f9" strokeWidth="9" />
 
                   {/* High Priority (Red) */}
@@ -704,30 +704,30 @@ export const ProjectKpiDisplay = ({
 
               {/* Legend */}
               <div className="space-y-2 text-xs text-slate-600 flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="flex items-center gap-1.5 truncate">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 whitespace-nowrap shrink-0">
                     <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
                     <span>High:</span>
                   </span>
-                  <span className="font-bold text-slate-800 tabular-nums">
+                  <span className="font-bold text-slate-800 tabular-nums whitespace-nowrap shrink-0">
                     {metrics.high} <span className="text-slate-400 font-normal">({metrics.highPct}%)</span>
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-1">
-                  <span className="flex items-center gap-1.5 truncate">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 whitespace-nowrap shrink-0">
                     <span className="w-2 h-2 rounded-full bg-sky-400 shrink-0" />
                     <span>Medium:</span>
                   </span>
-                  <span className="font-bold text-slate-800 tabular-nums">
+                  <span className="font-bold text-slate-800 tabular-nums whitespace-nowrap shrink-0">
                     {metrics.medium} <span className="text-slate-400 font-normal">({metrics.mediumPct}%)</span>
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-1">
-                  <span className="flex items-center gap-1.5 truncate">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 whitespace-nowrap shrink-0">
                     <span className="w-2 h-2 rounded-full bg-blue-700 shrink-0" />
                     <span>Low:</span>
                   </span>
-                  <span className="font-bold text-slate-800 tabular-nums">
+                  <span className="font-bold text-slate-800 tabular-nums whitespace-nowrap shrink-0">
                     {metrics.low} <span className="text-slate-400 font-normal">({metrics.lowPct}%)</span>
                   </span>
                 </div>
@@ -751,12 +751,12 @@ export const ProjectKpiDisplay = ({
         <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between overflow-visible relative hover:z-30">
           <div className="p-4 sm:p-5">
             {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 uppercase tracking-wider">
-                <span className="material-symbols-outlined text-[16px] text-blue-600">bar_chart</span>
-                <span>Tasks by Responsible</span>
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 uppercase tracking-wider min-w-0">
+                <span className="material-symbols-outlined text-[16px] text-blue-600 shrink-0">bar_chart</span>
+                <span className="leading-tight">Tasks by Responsible</span>
               </div>
-              <span className="text-[11px] font-semibold text-slate-500 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-full">
+              <span className="text-[11px] font-semibold text-slate-500 bg-slate-50 border border-slate-200 px-2.5 py-0.5 rounded-full shrink-0 whitespace-nowrap">
                 {memberStats.length} Members
               </span>
             </div>
@@ -875,21 +875,21 @@ export const ProjectKpiDisplay = ({
         <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between overflow-hidden">
           <div className="p-4 sm:p-5">
             {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 uppercase tracking-wider">
-                <span className="material-symbols-outlined text-[16px] text-blue-600">donut_large</span>
-                <span>Task Status Overview</span>
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 uppercase tracking-wider min-w-0">
+                <span className="material-symbols-outlined text-[16px] text-blue-600 shrink-0">donut_large</span>
+                <span className="leading-tight">Task Status Overview</span>
               </div>
-              <span className="text-[11px] font-semibold text-slate-500 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-full">
+              <span className="text-[11px] font-semibold text-slate-500 bg-slate-50 border border-slate-200 px-2.5 py-0.5 rounded-full shrink-0 whitespace-nowrap">
                 4 States
               </span>
             </div>
 
             {/* Donut Chart + Legend */}
-            <div className="mt-4 flex items-center justify-between gap-4">
+            <div className="mt-4 flex items-center justify-between gap-3">
               {/* SVG Donut */}
-              <div className="relative w-[102px] h-[102px] shrink-0 flex items-center justify-center">
-                <svg className="w-[102px] h-[102px] -rotate-90" viewBox="0 0 100 100">
+              <div className="relative w-[88px] h-[88px] shrink-0 flex items-center justify-center">
+                <svg className="w-[88px] h-[88px] -rotate-90" viewBox="0 0 100 100">
                   <circle cx="50" cy="50" r={radius} fill="none" stroke="#f1f5f9" strokeWidth="9" />
 
                   {/* Completed (Deep Blue) */}
@@ -965,33 +965,33 @@ export const ProjectKpiDisplay = ({
 
               {/* Legend */}
               <div className="space-y-2 text-xs text-slate-600 flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="flex items-center gap-1.5 truncate">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 whitespace-nowrap shrink-0">
                     <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0" />
                     <span>Completed:</span>
                   </span>
-                  <span className="font-bold text-slate-800 tabular-nums">{metrics.completed}</span>
+                  <span className="font-bold text-slate-800 tabular-nums whitespace-nowrap shrink-0">{metrics.completed}</span>
                 </div>
-                <div className="flex items-center justify-between gap-1">
-                  <span className="flex items-center gap-1.5 truncate">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 whitespace-nowrap shrink-0">
                     <span className="w-2 h-2 rounded-full bg-sky-400 shrink-0" />
                     <span>In Progress:</span>
                   </span>
-                  <span className="font-bold text-slate-800 tabular-nums">{metrics.inProgress}</span>
+                  <span className="font-bold text-slate-800 tabular-nums whitespace-nowrap shrink-0">{metrics.inProgress}</span>
                 </div>
-                <div className="flex items-center justify-between gap-1">
-                  <span className="flex items-center gap-1.5 truncate">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 whitespace-nowrap shrink-0">
                     <span className="w-2 h-2 rounded-full bg-sky-200 shrink-0" />
                     <span>In Review:</span>
                   </span>
-                  <span className="font-bold text-slate-800 tabular-nums">{metrics.inReview}</span>
+                  <span className="font-bold text-slate-800 tabular-nums whitespace-nowrap shrink-0">{metrics.inReview}</span>
                 </div>
-                <div className="flex items-center justify-between gap-1">
-                  <span className="flex items-center gap-1.5 truncate">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 whitespace-nowrap shrink-0">
                     <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
                     <span>Pending/Late:</span>
                   </span>
-                  <span className="font-bold text-slate-800 tabular-nums">{metrics.pendingOrLate}</span>
+                  <span className="font-bold text-slate-800 tabular-nums whitespace-nowrap shrink-0">{metrics.pendingOrLate}</span>
                 </div>
               </div>
             </div>
@@ -1008,12 +1008,12 @@ export const ProjectKpiDisplay = ({
         <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between overflow-hidden">
           <div className="p-4 sm:p-5">
             {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 uppercase tracking-wider">
-                <span className="material-symbols-outlined text-[16px] text-blue-600">trending_up</span>
-                <span>Track Completion</span>
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 uppercase tracking-wider min-w-0">
+                <span className="material-symbols-outlined text-[16px] text-blue-600 shrink-0">trending_up</span>
+                <span className="leading-tight">Track Completion</span>
               </div>
-              <span className="text-[11px] font-semibold text-slate-500 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-full">
+              <span className="text-[11px] font-semibold text-slate-500 bg-slate-50 border border-slate-200 px-2.5 py-0.5 rounded-full shrink-0 whitespace-nowrap">
                 {tracks.avgTrackPct}% Avg
               </span>
             </div>
