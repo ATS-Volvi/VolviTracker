@@ -945,9 +945,9 @@ export function SprintPlanTab({ project }) {
         <>
           {/* Filter Bar */}
           <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
-            <div className="flex items-center gap-2.5 flex-wrap">
+            <div className="flex items-center gap-2 flex-nowrap overflow-x-auto pb-0.5">
               {/* Search */}
-              <div className="relative flex-1 min-w-[200px]">
+              <div className="relative flex-1 min-w-[180px]">
                 <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">
                   search
                 </span>
@@ -964,7 +964,7 @@ export function SprintPlanTab({ project }) {
               <select
                 value={sprintFilter}
                 onChange={(e) => setSprintFilter(e.target.value)}
-                className="px-3 py-1.5 text-xs border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white font-medium text-slate-700"
+                className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white font-medium text-slate-700 shrink-0 max-w-[160px]"
               >
                 <option value="ALL">All Sprints</option>
                 {sortSprintsByPhaseHierarchy(planData.sprints || []).map(s => {
@@ -982,7 +982,7 @@ export function SprintPlanTab({ project }) {
               <select
                 value={workstreamFilter}
                 onChange={(e) => setWorkstreamFilter(e.target.value)}
-                className="px-3 py-1.5 text-xs border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white font-medium text-slate-700"
+                className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white font-medium text-slate-700 shrink-0 max-w-[160px]"
               >
                 <option value="ALL">All Workstreams</option>
                 {workstreams.map(ws => (
@@ -994,7 +994,7 @@ export function SprintPlanTab({ project }) {
               <select
                 value={gateFilter}
                 onChange={(e) => setGateFilter(e.target.value)}
-                className="px-3 py-1.5 text-xs border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white font-medium text-slate-700"
+                className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white font-medium text-slate-700 shrink-0 max-w-[150px]"
               >
                 <option value="ALL">All Gates</option>
                 {gateOptions.map(g => (
@@ -1006,7 +1006,7 @@ export function SprintPlanTab({ project }) {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-1.5 text-xs border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white font-medium text-slate-700"
+                className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white font-medium text-slate-700 shrink-0"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="Completed">Completed</option>
@@ -1019,7 +1019,7 @@ export function SprintPlanTab({ project }) {
               <select
                 value={riskFilter}
                 onChange={(e) => setRiskFilter(e.target.value)}
-                className="px-3 py-1.5 text-xs border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white font-medium text-slate-700"
+                className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white font-medium text-slate-700 shrink-0"
               >
                 <option value="ALL">All Risk Levels</option>
                 <option value="HIGH">High Risk</option>
@@ -1168,7 +1168,7 @@ export function SprintPlanTab({ project }) {
 
                         {/* Weighted Completion */}
                         <div className="flex flex-col items-end min-w-[130px] sm:min-w-[160px]">
-                          <div className="flex items-center justify-between w-full mb-1 text-[10px]">
+                          <div className="flex items-center justify-between gap-2 w-full mb-1 text-[10px] whitespace-nowrap">
                             <span className="font-bold text-slate-400 uppercase tracking-wider">
                               Weighted Completion
                             </span>
@@ -1269,10 +1269,10 @@ export function SprintPlanTab({ project }) {
                           )}
                         </div>
                       ) : (
-                        <table className="w-full text-sm">
+                        <table className="w-full min-w-[1120px] text-sm">
                           <thead className="bg-[#f8fafc] border-b border-gray-200 text-gray-600">
                             <tr>
-                              <th className="py-3 px-3.5 text-left w-10">
+                              <th className="py-3 px-3.5 text-left w-10 whitespace-nowrap">
                                 <input
                                   type="checkbox"
                                   checked={sprintTasks.length > 0 && sprintTasks.every(t => selectedTaskIds.has(t.id))}
@@ -1281,15 +1281,15 @@ export function SprintPlanTab({ project }) {
                                   title="Select all tasks in this sprint"
                                 />
                               </th>
-                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-20">ID</th>
-                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left">Task Description & Tags</th>
-                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-44">Assignee</th>
-                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-32">Status</th>
-                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-32">Mark Completed</th>
-                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-32">Due Date</th>
-                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-32">Completed</th>
-                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-24">Priority</th>
-                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-right pr-4 w-28">Actions</th>
+                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[88px] whitespace-nowrap">ID</th>
+                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left min-w-[300px] whitespace-nowrap">Task Description & Tags</th>
+                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[140px] whitespace-nowrap">Assignee</th>
+                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[116px] whitespace-nowrap">Status</th>
+                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[124px] whitespace-nowrap">Mark Completed</th>
+                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[124px] whitespace-nowrap">Due Date</th>
+                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[116px] whitespace-nowrap">Completed</th>
+                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[100px] whitespace-nowrap">Priority</th>
+                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-right pr-4 w-[148px] whitespace-nowrap">Actions</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-gray-100">
@@ -1334,14 +1334,14 @@ export function SprintPlanTab({ project }) {
                                   </td>
 
                                   {/* 2. ID */}
-                                  <td className="py-3.5 px-3 w-20 align-middle">
-                                    <span className="font-mono text-xs font-semibold text-gray-600">
+                                  <td className="py-3.5 px-3 w-[88px] align-middle whitespace-nowrap">
+                                    <span className="font-mono text-xs font-semibold text-gray-600 whitespace-nowrap">
                                       {taskIdCode}
                                     </span>
                                   </td>
 
                                   {/* 3. Task Description & Tags */}
-                                  <td className="py-3.5 px-3 align-middle">
+                                  <td className="py-3.5 px-3 min-w-[300px] align-middle">
                                     <div
                                       className="space-y-1.5"
                                       style={{ paddingLeft: t.level > 0 ? `${t.level * 20}px` : undefined }}
@@ -1384,7 +1384,7 @@ export function SprintPlanTab({ project }) {
                                   </td>
 
                                   {/* 4. Assignee */}
-                                  <td className="py-3.5 px-3 w-44 align-middle">
+                                  <td className="py-3.5 px-3 w-[140px] align-middle whitespace-nowrap">
                                     {assignees.length === 0 ? (
                                       <span className="text-xs text-gray-400 italic">Unassigned</span>
                                     ) : (
@@ -1405,7 +1405,7 @@ export function SprintPlanTab({ project }) {
                                   </td>
 
                                   {/* 5. Status */}
-                                  <td className="py-3.5 px-3 w-32 align-middle">
+                                  <td className="py-3.5 px-3 w-[116px] align-middle whitespace-nowrap">
                                     <TaskStatusCell
                                       task={t}
                                       onStatusChange={(newStatus) => handleStatusChange(t.id, newStatus, t.name || t.title)}
@@ -1413,7 +1413,7 @@ export function SprintPlanTab({ project }) {
                                   </td>
 
                                   {/* 6. Mark Completed Toggle Button */}
-                                  <td className="py-3.5 px-3 w-32 align-middle">
+                                  <td className="py-3.5 px-3 w-[124px] align-middle whitespace-nowrap">
                                     <div className="flex items-center gap-2">
                                       <button
                                         type="button"
@@ -1453,13 +1453,13 @@ export function SprintPlanTab({ project }) {
                                   </td>
 
                                   {/* 7. Due Date */}
-                                  <td className="py-3.5 px-3 w-32 align-middle">
+                                  <td className="py-3.5 px-3 w-[124px] align-middle whitespace-nowrap">
                                     <div>
-                                      <div className={`text-xs font-semibold ${dueMeta.isOverdue ? 'text-rose-700' : 'text-gray-800'}`}>
+                                      <div className={`text-xs font-semibold whitespace-nowrap ${dueMeta.isOverdue ? 'text-rose-700' : 'text-gray-800'}`}>
                                         {fmtFullDate(t.dueDate)}
                                       </div>
                                       {dueMeta.subtext && (
-                                        <div className={`text-[10px] font-semibold leading-tight ${dueMeta.isOverdue ? 'text-rose-600' : 'text-blue-600'}`}>
+                                        <div className={`text-[10px] font-semibold leading-tight whitespace-nowrap ${dueMeta.isOverdue ? 'text-rose-600' : 'text-blue-600'}`}>
                                           {dueMeta.subtext}
                                         </div>
                                       )}
@@ -1467,7 +1467,7 @@ export function SprintPlanTab({ project }) {
                                   </td>
 
                                   {/* 8. Completed */}
-                                  <td className="py-3.5 px-3 w-36 align-middle">
+                                  <td className="py-3.5 px-3 w-[116px] align-middle whitespace-nowrap">
                                     {isDone ? (
                                       canUserEditCompletionDate(t) ? (
                                         <div className="flex items-center gap-1.5" title="Project Lead / Admin: Click to change completion date">
@@ -1496,12 +1496,12 @@ export function SprintPlanTab({ project }) {
                                   </td>
 
                                   {/* 9. Priority */}
-                                  <td className="py-3.5 px-3 w-28 align-middle">
+                                  <td className="py-3.5 px-3 w-[100px] align-middle whitespace-nowrap">
                                     {renderPriorityPill(t.priority)}
                                   </td>
 
                                   {/* 10. Actions */}
-                                  <td className="py-3.5 px-3 text-right pr-4 w-28 align-middle">
+                                  <td className="py-3.5 px-3 text-right pr-4 w-[148px] align-middle whitespace-nowrap">
                                     <div className="flex items-center justify-end gap-1">
                                       <button
                                         type="button"
@@ -1582,10 +1582,10 @@ export function SprintPlanTab({ project }) {
                   </div>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="w-full min-w-[1120px] text-sm">
                     <thead className="bg-[#f8fafc] border-b border-gray-200 text-gray-600">
                       <tr>
-                        <th className="py-3 px-3.5 text-left w-10">
+                        <th className="py-3 px-3.5 text-left w-10 whitespace-nowrap">
                           <input
                             type="checkbox"
                             checked={unassignedTasks.length > 0 && unassignedTasks.every(t => selectedTaskIds.has(t.id))}
@@ -1593,15 +1593,15 @@ export function SprintPlanTab({ project }) {
                             className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
                           />
                         </th>
-                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-20">ID</th>
-                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left">Task Description & Tags</th>
-                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-44">Assignee</th>
-                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-32">Status</th>
-                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-32">Mark Completed</th>
-                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-32">Due Date</th>
-                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-32">Completed</th>
-                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-24">Priority</th>
-                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-right pr-4 w-28">Actions</th>
+                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[88px] whitespace-nowrap">ID</th>
+                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left min-w-[300px] whitespace-nowrap">Task Description & Tags</th>
+                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[140px] whitespace-nowrap">Assignee</th>
+                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[116px] whitespace-nowrap">Status</th>
+                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[124px] whitespace-nowrap">Mark Completed</th>
+                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[124px] whitespace-nowrap">Due Date</th>
+                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[116px] whitespace-nowrap">Completed</th>
+                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[100px] whitespace-nowrap">Priority</th>
+                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-right pr-4 w-[148px] whitespace-nowrap">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
@@ -1643,10 +1643,10 @@ export function SprintPlanTab({ project }) {
                                 className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
                               />
                             </td>
-                            <td className="py-3.5 px-3 w-20 align-middle font-mono text-xs font-semibold text-gray-600">
+                            <td className="py-3.5 px-3 w-[88px] align-middle font-mono text-xs font-semibold text-gray-600 whitespace-nowrap">
                               {taskIdCode}
                             </td>
-                            <td className="py-3.5 px-3 align-middle">
+                            <td className="py-3.5 px-3 min-w-[300px] align-middle">
                               <div className="space-y-1.5" style={{ paddingLeft: t.level > 0 ? `${t.level * 20}px` : undefined }}>
                                 <div className="flex items-center gap-2 flex-wrap">
                                   {t.level > 0 && (
@@ -1680,7 +1680,7 @@ export function SprintPlanTab({ project }) {
                                 </div>
                               </div>
                             </td>
-                            <td className="py-3.5 px-3 w-44 align-middle">
+                            <td className="py-3.5 px-3 w-[140px] align-middle whitespace-nowrap">
                               {assignees.length === 0 ? (
                                 <span className="text-xs text-gray-400 italic">Unassigned</span>
                               ) : (
@@ -1695,10 +1695,10 @@ export function SprintPlanTab({ project }) {
                                 </div>
                               )}
                             </td>
-                            <td className="py-3.5 px-3 w-32 align-middle">
+                            <td className="py-3.5 px-3 w-[116px] align-middle whitespace-nowrap">
                               <TaskStatusCell task={t} onStatusChange={(newStatus) => handleStatusChange(t.id, newStatus, t.name || t.title)} />
                             </td>
-                            <td className="py-3.5 px-3 w-32 align-middle">
+                            <td className="py-3.5 px-3 w-[124px] align-middle whitespace-nowrap">
                               <div className="flex items-center gap-2">
                                 <button
                                   type="button"
@@ -1736,17 +1736,17 @@ export function SprintPlanTab({ project }) {
                                 </span>
                               </div>
                             </td>
-                            <td className="py-3.5 px-3 w-32 align-middle">
-                              <div className={`text-xs font-semibold ${dueMeta.isOverdue ? 'text-rose-700' : 'text-gray-800'}`}>
+                            <td className="py-3.5 px-3 w-[124px] align-middle whitespace-nowrap">
+                              <div className={`text-xs font-semibold whitespace-nowrap ${dueMeta.isOverdue ? 'text-rose-700' : 'text-gray-800'}`}>
                                 {fmtFullDate(t.dueDate)}
                               </div>
                               {dueMeta.subtext && (
-                                <div className={`text-[10px] font-semibold leading-tight ${dueMeta.isOverdue ? 'text-rose-600' : 'text-blue-600'}`}>
+                                <div className={`text-[10px] font-semibold leading-tight whitespace-nowrap ${dueMeta.isOverdue ? 'text-rose-600' : 'text-blue-600'}`}>
                                   {dueMeta.subtext}
                                 </div>
                               )}
                             </td>
-                            <td className="py-3.5 px-3 w-36 align-middle">
+                            <td className="py-3.5 px-3 w-[116px] align-middle whitespace-nowrap">
                               {isDone ? (
                                 <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
                                   <span className="material-symbols-outlined text-[15px] text-emerald-600 shrink-0">check_circle</span>
@@ -1756,10 +1756,10 @@ export function SprintPlanTab({ project }) {
                                 <span className="text-xs text-gray-400 font-normal">—</span>
                               )}
                             </td>
-                            <td className="py-3.5 px-3 w-28 align-middle">
+                            <td className="py-3.5 px-3 w-[100px] align-middle whitespace-nowrap">
                               {renderPriorityPill(t.priority)}
                             </td>
-                            <td className="py-3.5 px-3 text-right pr-4 w-28 align-middle">
+                            <td className="py-3.5 px-3 text-right pr-4 w-[148px] align-middle whitespace-nowrap">
                               <div className="flex items-center justify-end gap-1">
                                 <button
                                   type="button"
