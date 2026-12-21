@@ -183,7 +183,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
       </div>
 
       {/* Navigation Items (Scrollable) */}
-      <div className={`flex-1 min-h-0 overflow-y-auto scrollbar-thin py-3 space-y-3 ${collapsed ? 'px-2' : 'px-3.5'}`}>
+      <div className={`flex-1 min-h-0 overflow-y-auto scrollbar-thin py-3 space-y-3 ${collapsed ? 'px-2' : 'px-2.5'}`}>
         {collapsed ? (
           /* ================= COLLAPSED VIEW ================= */
           <div className="space-y-2">
@@ -432,17 +432,17 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
               {/* 1. Projects Section */}
               {canSeeProjects && (
                 <div className="space-y-1">
-                  <div className="px-3 text-[11px] font-semibold text-gray-400 tracking-wider">
+                  <div className="px-2.5 text-[10px] font-semibold text-gray-400 tracking-wider">
                     Projects
                   </div>
                   <Link
                     to={canManageProjects ? '/projects' : `/employee/${user?.id}`}
-                    className={`group flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 ${isProjectsActive
+                    className={`group flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[11.5px] text-left font-semibold transition-all duration-150 ${isProjectsActive
                       ? 'bg-blue-50 text-blue-600 font-bold shadow-2xs'
                       : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50'
                       }`}
                   >
-                    <span className={`material-symbols-outlined text-[19px] ${isProjectsActive ? 'text-blue-600' : 'text-gray-400 group-hover:text-gray-600'}`}>
+                    <span className={`material-symbols-outlined text-[17px] shrink-0 ${isProjectsActive ? 'text-blue-600' : 'text-gray-400 group-hover:text-gray-600'}`}>
                       folder
                     </span>
                     <span>Projects</span>
@@ -453,17 +453,17 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
 
               {canSeeSales && (
                 <div className="space-y-1">
-                  <div className="px-3 text-[11px] font-semibold text-gray-400 tracking-wider">
+                  <div className="px-2.5 text-[10px] font-semibold text-gray-400 tracking-wider">
                     Sales
                   </div>
                   <Link
                     to="/finance/client"
-                    className={`group flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 ${isClientPosActive
+                    className={`group flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[11.5px] text-left font-semibold transition-all duration-150 ${isClientPosActive
                       ? 'bg-blue-50 text-blue-600 font-bold shadow-2xs'
                       : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50'
                       }`}
                   >
-                    <span className={`material-symbols-outlined text-[19px] ${isClientPosActive ? 'text-blue-600' : 'text-gray-400 group-hover:text-gray-600'}`}>
+                    <span className={`material-symbols-outlined text-[17px] shrink-0 ${isClientPosActive ? 'text-blue-600' : 'text-gray-400 group-hover:text-gray-600'}`}>
                       description
                     </span>
                     <span>Client POs</span>
@@ -474,17 +474,17 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
 
               {canSeePurchases && (
                 <div className="space-y-1">
-                  <div className="px-3 text-[11px] font-semibold text-gray-400 tracking-wider">
+                  <div className="px-2.5 text-[10px] font-semibold text-gray-400 tracking-wider">
                     Purchases
                   </div>
                   <Link
                     to="/finance/supplier"
-                    className={`group flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 ${isSupplierPosActive
+                    className={`group flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[11.5px] text-left font-semibold transition-all duration-150 ${isSupplierPosActive
                       ? 'bg-blue-50 text-blue-600 font-bold shadow-2xs'
                       : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50'
                       }`}
                   >
-                    <span className={`material-symbols-outlined text-[19px] ${isSupplierPosActive ? 'text-blue-600' : 'text-gray-400 group-hover:text-gray-600'}`}>
+                    <span className={`material-symbols-outlined text-[17px] shrink-0 ${isSupplierPosActive ? 'text-blue-600' : 'text-gray-400 group-hover:text-gray-600'}`}>
                       outbox
                     </span>
                     <span>Supplier POs</span>
@@ -495,7 +495,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
 
               {canSeeFinance && (
                 <div className="space-y-1.5">
-                  <div className="px-3 text-[11px] font-semibold text-gray-400 tracking-wider">
+                  <div className="px-2.5 text-[10px] font-semibold text-gray-400 tracking-wider">
                     Finance
                   </div>
 
@@ -504,18 +504,18 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                       <button
                         type="button"
                         onClick={() => setArOpen(prev => !prev)}
-                        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 ${isArActive
+                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-[11.5px] text-left font-semibold transition-all duration-150 ${isArActive
                           ? 'bg-blue-50/70 text-blue-600 font-bold'
                           : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50'
                           }`}
                       >
-                        <div className="flex items-center gap-2.5">
-                          <span className={`material-symbols-outlined text-[19px] ${isArActive ? 'text-blue-600' : 'text-gray-400'}`}>
+                        <div className="flex items-center gap-2 text-left leading-tight">
+                          <span className={`material-symbols-outlined text-[17px] shrink-0 ${isArActive ? 'text-blue-600' : 'text-gray-400'}`}>
                             handshake
                           </span>
-                          <span>Accounts Receivable</span>
+                          <span className="whitespace-nowrap">Accounts Receivable</span>
                         </div>
-                        <span className={`material-symbols-outlined text-[18px] text-gray-400 transition-transform duration-200 ${arOpen ? 'rotate-180' : ''}`}>
+                        <span className={`material-symbols-outlined text-[16px] text-gray-400 transition-transform duration-200 shrink-0 ${arOpen ? 'rotate-180' : ''}`}>
                           expand_more
                         </span>
                       </button>
@@ -524,7 +524,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                         <div className="ml-5 pl-3 border-l border-gray-200/90 space-y-0.5 py-1">
                           <Link
                             to="/finance/client-invoices"
-                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${isClientInvoicesActive
+                            className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isClientInvoicesActive
                               ? 'bg-blue-50 text-blue-600 font-bold'
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                               }`}
@@ -535,7 +535,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                           </Link>
                           <Link
                             to="/finance/receipts"
-                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${isReceiptsActive
+                            className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isReceiptsActive
                               ? 'bg-blue-50 text-blue-600 font-bold'
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                               }`}
@@ -546,7 +546,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                           </Link>
                           <Link
                             to="/finance/ar-ageing"
-                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${isArAgeingActive
+                            className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isArAgeingActive
                               ? 'bg-blue-50 text-blue-600 font-bold'
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                               }`}
@@ -557,7 +557,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                           </Link>
                           <Link
                             to="/finance/client-statements"
-                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${isClientStatementsActive
+                            className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isClientStatementsActive
                               ? 'bg-blue-50 text-blue-600 font-bold'
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                               }`}
@@ -575,18 +575,18 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                       <button
                         type="button"
                         onClick={() => setApOpen(prev => !prev)}
-                        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 ${isApActive
+                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-[11.5px] text-left font-semibold transition-all duration-150 ${isApActive
                           ? 'bg-blue-50/70 text-blue-600 font-bold'
                           : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50'
                           }`}
                       >
-                        <div className="flex items-center gap-2.5">
-                          <span className={`material-symbols-outlined text-[19px] ${isApActive ? 'text-blue-600' : 'text-gray-400'}`}>
+                        <div className="flex items-center gap-2 text-left leading-tight">
+                          <span className={`material-symbols-outlined text-[17px] shrink-0 ${isApActive ? 'text-blue-600' : 'text-gray-400'}`}>
                             credit_card
                           </span>
-                          <span>Accounts Payable</span>
+                          <span className="whitespace-nowrap">Accounts Payable</span>
                         </div>
-                        <span className={`material-symbols-outlined text-[18px] text-gray-400 transition-transform duration-200 ${apOpen ? 'rotate-180' : ''}`}>
+                        <span className={`material-symbols-outlined text-[16px] text-gray-400 transition-transform duration-200 shrink-0 ${apOpen ? 'rotate-180' : ''}`}>
                           expand_more
                         </span>
                       </button>
@@ -595,7 +595,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                         <div className="ml-5 pl-3 border-l border-gray-200/90 space-y-0.5 py-1">
                           <Link
                             to="/finance/supplier-invoices"
-                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${isSupplierInvoicesActive
+                            className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isSupplierInvoicesActive
                               ? 'bg-blue-50 text-blue-600 font-bold'
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                               }`}
@@ -606,7 +606,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                           </Link>
                           <Link
                             to="/finance/payments"
-                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${isApPaymentsActive
+                            className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isApPaymentsActive
                               ? 'bg-blue-50 text-blue-600 font-bold'
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                               }`}
@@ -617,7 +617,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                           </Link>
                           <Link
                             to="/finance/ap-ageing"
-                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${isApAgeingActive
+                            className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isApAgeingActive
                               ? 'bg-blue-50 text-blue-600 font-bold'
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                               }`}
@@ -628,7 +628,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                           </Link>
                           <Link
                             to="/finance/supplier-statements"
-                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${isSupplierStatementsActive
+                            className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isSupplierStatementsActive
                               ? 'bg-blue-50 text-blue-600 font-bold'
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                               }`}
@@ -646,13 +646,13 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                       <button
                         type="button"
                         onClick={() => setCashBookOpen(prev => !prev)}
-                        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 ${isCashBookActive
+                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-[11.5px] text-left font-semibold transition-all duration-150 ${isCashBookActive
                           ? 'bg-blue-50/70 text-blue-600 font-bold'
                           : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50'
                           }`}
                       >
-                        <div className="flex items-center gap-2.5 text-left leading-tight">
-                          <span className={`material-symbols-outlined text-[19px] shrink-0 ${isCashBookActive ? 'text-blue-600' : 'text-gray-400'}`}>
+                        <div className="flex items-center gap-2 text-left leading-tight">
+                          <span className={`material-symbols-outlined text-[17px] shrink-0 ${isCashBookActive ? 'text-blue-600' : 'text-gray-400'}`}>
                             account_balance_wallet
                           </span>
                           <span>Cash Book (Company Account)</span>
@@ -666,7 +666,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                         <div className="ml-5 pl-3 border-l border-gray-200/90 space-y-0.5 py-1">
                           <Link
                             to="/finance/cash-book?stream=all"
-                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${isCashBookAllActive
+                            className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isCashBookAllActive
                               ? 'bg-blue-50 text-blue-600 font-bold'
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                               }`}
@@ -677,7 +677,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                           </Link>
                           <Link
                             to="/finance/cash-book?stream=inflow"
-                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${isCashBookInflowActive
+                            className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isCashBookInflowActive
                               ? 'bg-blue-50 text-blue-600 font-bold'
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                               }`}
@@ -688,7 +688,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                           </Link>
                           <Link
                             to="/finance/cash-book?stream=outflow"
-                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${isCashBookOutflowActive
+                            className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isCashBookOutflowActive
                               ? 'bg-blue-50 text-blue-600 font-bold'
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                               }`}
@@ -699,7 +699,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                           </Link>
                           <Link
                             to="/finance/cash-book?action=add-entry"
-                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${isCashBookAddActive
+                            className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isCashBookAddActive
                               ? 'bg-blue-50 text-blue-600 font-bold'
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                               }`}
@@ -715,12 +715,12 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                     {/* Tax Link */}
                     <Link
                       to="/finance/tax"
-                      className={`group flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 ${isTaxActive
+                      className={`group flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[11.5px] text-left font-semibold transition-all duration-150 ${isTaxActive
                         ? 'bg-blue-50 text-blue-600 font-bold shadow-2xs'
                         : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50'
                         }`}
                     >
-                      <span className={`material-symbols-outlined text-[19px] ${isTaxActive ? 'text-blue-600' : 'text-gray-400 group-hover:text-gray-600'}`}>
+                      <span className={`material-symbols-outlined text-[17px] shrink-0 ${isTaxActive ? 'text-blue-600' : 'text-gray-400 group-hover:text-gray-600'}`}>
                         balance
                       </span>
                       <span>Tax</span>
@@ -730,12 +730,12 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                     {/* Cash Flow Link */}
                     <Link
                       to="/finance/cash-flow"
-                      className={`group flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 ${isCashFlowActive
+                      className={`group flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[11.5px] text-left font-semibold transition-all duration-150 ${isCashFlowActive
                         ? 'bg-blue-50 text-blue-600 font-bold shadow-2xs'
                         : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50'
                         }`}
                     >
-                      <span className={`material-symbols-outlined text-[19px] ${isCashFlowActive ? 'text-blue-600' : 'text-gray-400 group-hover:text-gray-600'}`}>
+                      <span className={`material-symbols-outlined text-[17px] shrink-0 ${isCashFlowActive ? 'text-blue-600' : 'text-gray-400 group-hover:text-gray-600'}`}>
                         account_balance
                       </span>
                       <span>Cash Flow</span>
@@ -747,25 +747,25 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
               {/* 5. Master Data Section */}
               {canSeeMasterData && (
                 <div className="space-y-1 pt-1 border-t border-gray-100">
-                  <div className="px-3 text-[11px] font-semibold text-gray-400 tracking-wider">
+                  <div className="px-2.5 text-[10px] font-semibold text-gray-400 tracking-wider">
                     Database
                   </div>
                   <div className="space-y-0.5">
                     <button
                       type="button"
                       onClick={() => setMasterDataOpen(prev => !prev)}
-                      className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 ${isMasterDataActive
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-[11.5px] text-left font-semibold transition-all duration-150 ${isMasterDataActive
                         ? 'bg-blue-50/70 text-blue-600 font-bold'
                         : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50'
                         }`}
                     >
                       <div className="flex items-center gap-2.5">
-                        <span className={`material-symbols-outlined text-[19px] ${isMasterDataActive ? 'text-blue-600' : 'text-gray-400'}`}>
+                        <span className={`material-symbols-outlined text-[17px] shrink-0 ${isMasterDataActive ? 'text-blue-600' : 'text-gray-400'}`}>
                           apartment
                         </span>
                         <span>Master Data</span>
                       </div>
-                      <span className={`material-symbols-outlined text-[18px] text-gray-400 transition-transform duration-200 ${masterDataOpen ? 'rotate-180' : ''}`}>
+                      <span className={`material-symbols-outlined text-[16px] text-gray-400 transition-transform duration-200 shrink-0 ${masterDataOpen ? 'rotate-180' : ''}`}>
                         expand_more
                       </span>
                     </button>
@@ -775,7 +775,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                         {canSeeClients && (
                           <Link
                             to="/master-data/clients"
-                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${isClientsActive
+                            className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isClientsActive
                               ? 'bg-blue-50 text-blue-600 font-bold'
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                               }`}
@@ -788,7 +788,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                         {canSeeSuppliers && (
                           <Link
                             to="/master-data/suppliers"
-                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${isSuppliersActive
+                            className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isSuppliersActive
                               ? 'bg-blue-50 text-blue-600 font-bold'
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                               }`}
@@ -801,7 +801,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                         {canSeeUsers && (
                           <Link
                             to="/master-data/user-management"
-                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${isUserManagementActive
+                            className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isUserManagementActive
                               ? 'bg-blue-50 text-blue-600 font-bold'
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                               }`}
@@ -814,7 +814,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                         {canSeeRoles && (
                           <Link
                             to="/master-data/roles"
-                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${isRolesActive
+                            className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isRolesActive
                               ? 'bg-blue-50 text-blue-600 font-bold'
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                               }`}
@@ -997,7 +997,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
 
         {/* Desktop Fixed Collapsible Sidebar */}
         <aside
-          className={`hidden md:flex md:flex-col md:fixed md:inset-y-0 z-40 overflow-visible transition-all duration-300 ${isCollapsed ? 'md:w-20' : 'md:w-64'
+          className={`hidden md:flex md:flex-col md:fixed md:inset-y-0 z-40 overflow-visible transition-all duration-300 ${isCollapsed ? 'md:w-[68px]' : 'md:w-56'
             }`}
         >
           {renderSidebarContent(isCollapsed)}

@@ -104,7 +104,7 @@ const App = () => {
     <div className="min-h-screen bg-gray-50 flex flex-col">
       <ScrollToTop />
       {user && <Sidebar isCollapsed={isCollapsed} onToggleCollapse={toggleCollapsed} />}
-      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${user ? (isCollapsed ? 'md:pl-20' : 'md:pl-64') : ''}`}>
+      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${user ? (isCollapsed ? 'md:pl-[68px]' : 'md:pl-56') : ''}`}>
         <main className="flex-1">
           <Suspense fallback={<PageLoadingFallback />}>
             <Routes>
