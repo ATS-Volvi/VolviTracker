@@ -557,11 +557,11 @@ export default function SupplierPaymentsPage() {
 
   return (
     <div className="min-h-screen bg-[#FBFBFC] text-gray-900 pb-16">
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+      <div className="w-full px-3 sm:px-4 pt-6 space-y-6">
       {/* Page Header */}
       <FinancePageHeader
         title="Payments"
-        description="Manage supplier payments, payment approvals and transaction history."
+        subtitle="Manage supplier payments, payment approvals and transaction history."
         module="AP"
         moduleName="Accounts Payable"
         primaryAction={{
@@ -569,18 +569,8 @@ export default function SupplierPaymentsPage() {
           icon: 'payments',
           onClick: () => setRecordPaymentOpen(true)
         }}
-        secondaryAction={{
-          label: 'Export Ledger (Excel)',
-          icon: 'table_view',
-          onClick: () => exportPaymentsMadeToSpreadsheet(filteredPayments, 'xlsx')
-        }}
-        exportActions={[
-          {
-            label: 'Export Ledger (CSV)',
-            icon: 'description',
-            onClick: () => exportPaymentsMadeToSpreadsheet(filteredPayments, 'csv')
-          }
-        ]}
+        onExportXlsx={() => exportPaymentsMadeToSpreadsheet(filteredPayments, 'xlsx')}
+        onExportCsv={() => exportPaymentsMadeToSpreadsheet(filteredPayments, 'csv')}
       />
 
       {error && <FinanceErrorBanner message={error} onRetry={loadData} />}

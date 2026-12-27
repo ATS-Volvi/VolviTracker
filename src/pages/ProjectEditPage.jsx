@@ -15,6 +15,7 @@ export const ProjectEditPage = () => {
   const navigate = useNavigate();
   const { projects = [], tasks = [], employees = [] } = useData();
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [focusedSprintId, setFocusedSprintId] = useState(null);
 
   // Tab state with URL hash persistence (#sprint-plan, #stage-gates, #tasks)
   const [activeTab, setActiveTab] = useState(() => {
@@ -33,6 +34,12 @@ export const ProjectEditPage = () => {
     } else {
       window.location.hash = '#sprint-plan';
     }
+  };
+
+  const handleOpenSprintFromGate = (sprintId) => {
+    if (!sprintId) return;
+    setFocusedSprintId(String(sprintId));
+    handleTabChange('sprint-plan');
   };
 
   useEffect(() => {
@@ -93,7 +100,7 @@ export const ProjectEditPage = () => {
   if (!project) return null;
 
   return (
-    <div className="w-full min-h-screen bg-[#FBFBFC] px-4 sm:px-8 py-6 space-y-6 animate-fade-in pb-20">
+    <div className="w-full min-h-screen bg-[#FBFBFC] px-3 sm:px-4 py-6 space-y-6 animate-fade-in pb-20">
       {/* Top Breadcrumb & Navigation */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/80">
         <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-500 flex-wrap">
@@ -179,8 +186,19 @@ export const ProjectEditPage = () => {
       </div>
 
       <Suspense fallback={<TableSkeleton columns={5} rows={4} />}>
-        {activeTab === 'sprint-plan' && <SprintPlanTab project={project} />}
-        {activeTab === 'stage-gates' && <StageGatesTab project={project} />}
+        {activeTab === 'sprint-plan' && (
+          <SprintPlanTab
+            project={project}
+            focusedSprintId={focusedSprintId}
+            onClearFocusedSprint={() => setFocusedSprintId(null)}
+          />
+        )}
+        {activeTab === 'stage-gates' && (
+          <StageGatesTab
+            project={project}
+            onSelectSprint={handleOpenSprintFromGate}
+          />
+        )}
       </Suspense>
 
       {/* Project Details Modal Popup */}

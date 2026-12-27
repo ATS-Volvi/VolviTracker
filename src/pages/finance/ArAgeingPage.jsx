@@ -333,30 +333,31 @@ export default function ArAgeingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FBFBFC] text-gray-800 font-sans pb-16">
-      {/* Page Header */}
-      <div className="bg-white border-b border-gray-200/80 px-6 py-5 print:border-none print:px-0">
-        <FinancePageHeader
-          title="Accounts Receivable Ageing"
-          description={`Monitor overdue customer balances and collection risk as of ${asOfDate}.`}
-          breadcrumbs={[
-            { label: 'Finance', href: '/finance' },
-            { label: 'Accounts Receivable', href: '/finance/client-invoices' },
-            { label: 'AR Ageing', active: true }
-          ]}
-          primaryAction={{
-            label: 'Collection Follow-Up',
-            onClick: () => setFollowUpModalOpen(true)
-          }}
-          exportActions={[
-            { label: 'Print Ageing Report', onClick: handlePrint },
-            { label: 'Export Excel (.xlsx)', onClick: () => handleExport('xlsx') },
-            { label: 'Export CSV (.csv)', onClick: () => handleExport('csv') }
-          ]}
-        />
-      </div>
+    <div className="min-h-screen bg-[#FBFBFC] text-gray-900 pb-16">
+      <div className="w-full px-3 sm:px-4 pt-6 space-y-6 print:px-0 print:space-y-4">
+        {/* Page Header */}
+        <div className="print:hidden">
+          <FinancePageHeader
+            title="Accounts Receivable Ageing"
+            subtitle={`Monitor overdue customer balances and collection risk as of ${asOfDate}.`}
+            module="AR"
+            moduleName="Accounts Receivable"
+            breadcrumbs={[{ label: 'AR Ageing' }]}
+            primaryAction={{
+              label: 'Collection Follow-Up',
+              icon: 'notifications_active',
+              onClick: () => setFollowUpModalOpen(true)
+            }}
+            secondaryAction={{
+              label: 'Print Report',
+              icon: 'print',
+              onClick: handlePrint
+            }}
+            onExportXlsx={() => handleExport('xlsx')}
+            onExportCsv={() => handleExport('csv')}
+          />
+        </div>
 
-      <div className="max-w-[1600px] mx-auto px-6 pt-6 space-y-6 print:px-0 print:space-y-4">
         {/* Top 6 KPI Cards with Interactive Bucket Selection */}
         {loading ? (
           <KpiCardsSkeleton count={6} columns="grid-cols-1 sm:grid-cols-2 lg:grid-cols-6" />

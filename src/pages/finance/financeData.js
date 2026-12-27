@@ -9,6 +9,7 @@ export {
   saveFinanceData,
   subscribeFinanceData,
   fetchFinanceData,
+  hasLoadedFinanceData,
   hasBrowserFinanceData,
   importFromLocalStorage,
   calculateKpis,

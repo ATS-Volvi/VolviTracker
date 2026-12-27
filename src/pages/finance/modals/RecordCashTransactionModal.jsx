@@ -1,501 +1,386 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { convertToUsd, getExchangeRate } from '../financeCalcs';
+import { useData } from '../../../context/DataContext';
 
-const CATEGORIES = {
-  Inflow: [
-    'Client Collection',
-    'Client Advance',
-    'Retention Release',
-    'Interest & Dividends',
-    'Tax Refund',
-    'Other Inflow'
-  ],
-  Outflow: [
-    'Vendor Payment',
-    'Supplier Milestone PO',
-    'Subcontractor Settlement',
-    'Materials & Hardware Delivery',
-    'Other Vendor Payment'
-  ],
-  ExtraPayment: [
-    'Salary & Employee Payroll',
-    'Executive & Contractor Stipend',
-    'Office Rent & Lease',
-    'Utilities & Facilities',
-    'Cloud & IT Hosting (AWS/GCP/Azure)',
-    'Software Licenses & Subscriptions',
-    'Tax & Statutory Duty Remittance',
-    'Legal & Audit Consultation',
-    'Travel & Client Logistics',
-    'Petty Cash Operational Overhead',
-    'Other Operational Payment'
-  ],
-  Transfer: [
-    'Inter-Account Transfer',
-    'Treasury Cash Replenishment',
-    'Liquidity Balancing',
-    'Forex Conversion Transfer'
-  ]
+const CURRENCIES = ['INR', 'USD', 'AED', 'SAR', 'EUR', 'GBP'];
+const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+const parseInvoiceAttachment = (notes) => {
+  if (!notes || typeof notes !== 'string') return null;
+  try {
+    const parsed = JSON.parse(notes);
+    if (parsed && parsed.invoiceFileName) {
+      return {
+        name: parsed.invoiceFileName,
+        type: parsed.invoiceFileType || '',
+        dataUrl: parsed.invoiceFileData || ''
+      };
+    }
+  } catch {
+    // Plain text notes, not an attachment payload
+  }
+  return null;
 };
-
-const PAYMENT_MODES = [
-  'SWIFT Wire Transfer',
-  'Fedwire / ACH',
-  'RTGS / NEFT',
-  'SADAD / Local Wire',
-  'Corporate Credit Card',
-  'Direct Debit / Auto-Pay',
-  'Bank Cheque',
-  'Cash Voucher'
-];
 
 export const RecordCashTransactionModal = ({
   isOpen,
   onClose,
   accounts = [],
-  companies = [],
+  employees: employeesProp = null,
   exchangeRates = {},
   onSave,
   initialType = 'Inflow',
-  initialCompany = ''
+  initialCurrency = 'INR',
+  editingTxn = null
 }) => {
-  const [type, setType] = useState(initialType);
+  const dataCtx = useData();
+  const employees = useMemo(() => {
+    const list = Array.isArray(employeesProp) ? employeesProp : (dataCtx?.employees || []);
+    return [...list]
+      .filter((e) => e && e.fullName)
+      .sort((a, b) => a.fullName.localeCompare(b.fullName));
+  }, [employeesProp, dataCtx?.employees]);
+
+  const fileInputRef = useRef(null);
+
+  const [entryType, setEntryType] = useState('Inflow'); // 'Inflow' (Credit) | 'Outflow' (Debit)
+  const [employee, setEmployee] = useState('');
   const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [accountId, setAccountId] = useState('');
-  const [transferToAccountId, setTransferToAccountId] = useState('');
-  const [category, setCategory] = useState(CATEGORIES.Inflow[0]);
-  const [counterparty, setCounterparty] = useState(initialCompany || '');
-  const [description, setDescription] = useState('');
   const [reference, setReference] = useState('');
-  const [paymentMode, setPaymentMode] = useState(PAYMENT_MODES[0]);
   const [amountNative, setAmountNative] = useState('');
-  const [currency, setCurrency] = useState('USD');
-  const [status, setStatus] = useState('Reconciled');
-  const [notes, setNotes] = useState('');
+  const [currency, setCurrency] = useState('INR');
+  const [description, setDescription] = useState('');
+  const [invoiceFile, setInvoiceFile] = useState(null); // { name, type, dataUrl }
+  const [fileError, setFileError] = useState('');
 
-  // Sync initial state when modal opens
   useEffect(() => {
-    if (isOpen) {
-      setType(initialType);
-      const cats = CATEGORIES[initialType] || CATEGORIES.Inflow;
-      setCategory(cats[0]);
-      
-      const targetCompany = companies.find(c => c.name === initialCompany);
-      const initialCur = targetCompany?.currency || 'USD';
-      setCurrency(initialCur);
-
-      const matchingAccount = accounts.find(a => a.currency === initialCur) || accounts[0];
-      if (matchingAccount) {
-        setAccountId(matchingAccount.id);
-      }
-
-      const secondAcc = accounts[1] || accounts[0];
-      if (secondAcc) {
-        setTransferToAccountId(secondAcc.id);
-      }
-
-      setDate(new Date().toISOString().split('T')[0]);
-      setReference(`VR-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`);
-      setCounterparty(initialCompany || '');
-      setDescription(initialCompany ? `Settlement transaction with ${initialCompany}` : '');
-      setAmountNative('');
-      setNotes('');
-      setStatus('Reconciled');
+    if (!isOpen) return;
+    setFileError('');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
     }
-  }, [isOpen, initialType, initialCompany, accounts, companies]);
 
-  // When account changes, update currency
-  const handleAccountChange = (accId) => {
-    setAccountId(accId);
-    const acc = accounts.find(a => a.id === accId);
-    if (acc) {
-      setCurrency(acc.currency || 'USD');
+    if (editingTxn) {
+      setEntryType(editingTxn.type === 'Inflow' ? 'Inflow' : 'Outflow');
+      const existingEmp =
+        editingTxn.employee ||
+        (employees.some((e) => e.fullName === editingTxn.counterparty) ? editingTxn.counterparty : '');
+      setEmployee(existingEmp || '');
+      setDate(editingTxn.date || new Date().toISOString().split('T')[0]);
+      setReference(editingTxn.reference || editingTxn.voucherNo || '');
+      setAmountNative(editingTxn.amountNative != null ? String(editingTxn.amountNative) : '');
+      setCurrency((editingTxn.currency || initialCurrency || 'INR').toUpperCase());
+      setDescription(editingTxn.description || '');
+      setInvoiceFile(parseInvoiceAttachment(editingTxn.notes));
+      return;
     }
-  };
 
-  const handleTypeChange = (newType) => {
-    setType(newType);
-    const cats = CATEGORIES[newType] || CATEGORIES.Inflow;
-    setCategory(cats[0]);
-    if (newType === 'Transfer' && !counterparty) {
-      setCounterparty('Internal Treasury');
-    }
-  };
+    setEntryType(initialType === 'Outflow' || initialType === 'ExtraPayment' ? 'Outflow' : 'Inflow');
+    setEmployee('');
+    setDate(new Date().toISOString().split('T')[0]);
+    setReference('');
+    setAmountNative('');
+    setCurrency((initialCurrency || 'INR').toUpperCase());
+    setDescription('');
+    setInvoiceFile(null);
+  }, [isOpen, initialType, initialCurrency, editingTxn, employees]);
 
   if (!isOpen) return null;
 
-  const selectedAccount = accounts.find(a => a.id === accountId) || accounts[0];
-  const selectedTransferAccount = accounts.find(a => a.id === transferToAccountId);
+  const handleFileChange = (e) => {
+    setFileError('');
+    const file = e.target.files?.[0];
+    if (!file) {
+      setInvoiceFile(null);
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      setFileError('File exceeds the 10 MB limit.');
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setInvoiceFile({
+        name: file.name,
+        type: file.type,
+        dataUrl: typeof reader.result === 'string' ? reader.result : ''
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveFile = () => {
+    setInvoiceFile(null);
+    setFileError('');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
     const num = parseFloat(amountNative);
-    if (isNaN(num) || num <= 0) return;
+    if (Number.isNaN(num) || num <= 0) return;
 
     const rate = getExchangeRate(currency, exchangeRates);
     const amountUsd = convertToUsd(num, currency, exchangeRates);
+    const matchingAccount =
+      accounts.find((a) => (a.currency || '').toUpperCase() === currency) || accounts[0];
 
-    const newTxn = {
-      id: `CB-TXN-${Date.now()}`,
-      voucherNo: reference || `VR-${Date.now()}`,
+    const isCredit = entryType === 'Inflow';
+    const trimmedRef = reference.trim();
+    const trimmedDesc = description.trim();
+    const trimmedEmp = employee.trim();
+
+    let notesValue = editingTxn?.notes || '';
+    if (invoiceFile) {
+      notesValue = JSON.stringify({
+        invoiceFileName: invoiceFile.name,
+        invoiceFileType: invoiceFile.type,
+        invoiceFileData: invoiceFile.dataUrl
+      });
+    } else if (parseInvoiceAttachment(notesValue)) {
+      notesValue = '';
+    }
+
+    const savedTxn = {
+      ...(editingTxn || {}),
+      id: editingTxn?.id || `CB-TXN-${Date.now()}`,
+      voucherNo: trimmedRef || editingTxn?.voucherNo || `CB-${Date.now()}`,
       date,
-      type,
-      category,
-      accountId: selectedAccount?.id,
-      accountName: selectedAccount?.accountName || 'Bank Account',
-      transferToAccountId: type === 'Transfer' ? selectedTransferAccount?.id : undefined,
-      transferToAccountName: type === 'Transfer' ? selectedTransferAccount?.accountName : undefined,
-      entity: selectedAccount?.entity || 'Corporate Headquarters',
-      counterparty: counterparty.trim() || (type === 'Transfer' ? 'Internal Transfer' : 'General Counterparty'),
-      description: description.trim() || `${category} - ${paymentMode}`,
-      reference: reference.trim(),
-      paymentMode,
+      type: entryType,
+      category: editingTxn?.category || (isCredit ? 'Manual Credit' : 'Manual Debit'),
+      accountId: editingTxn?.accountId || matchingAccount?.id || '',
+      accountName: editingTxn?.accountName || matchingAccount?.accountName || `${currency} Account`,
+      entity: editingTxn?.entity || matchingAccount?.entity || 'Volvitech',
+      counterparty: trimmedEmp || editingTxn?.counterparty || '',
+      employee: trimmedEmp,
+      description: trimmedDesc || (isCredit ? 'Manual credit entry' : 'Manual debit entry'),
+      reference: trimmedRef,
+      paymentMode: editingTxn?.paymentMode || 'Bank Transfer',
       currency,
       exchangeRate: rate,
       amountNative: num,
       amountUsd,
-      status,
-      notes: notes.trim(),
+      status: editingTxn?.status || 'Reconciled',
+      notes: notesValue
     };
 
-    onSave(newTxn);
+    onSave(savedTxn);
     onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-fade-in text-left">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden border border-gray-100 animate-slide-up">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-fade-in text-left">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200/80 animate-slide-up">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/80">
-          <div className="flex items-center gap-2.5">
-            <span className="material-symbols-outlined text-emerald-600 text-[24px]">account_balance_wallet</span>
-            <div>
-              <h3 className="text-base font-bold text-gray-900 font-display">Record Cash Book Entry</h3>
-              <p className="text-xs text-gray-500">Record cash & bank transaction with live account balance update</p>
-            </div>
+        <div className="px-6 py-5 border-b border-slate-100 flex items-start justify-between">
+          <div>
+            <h3 className="text-xl font-extrabold text-slate-900 font-display tracking-tight">
+              {editingTxn ? 'Edit Cash Book Entry' : 'Add Cash Book Entry'}
+            </h3>
+            <p className="text-sm text-slate-500 mt-0.5">
+              Record a manual credit or debit
+            </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition"
+            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+            aria-label="Close modal"
           >
             <span className="material-symbols-outlined text-[20px]">close</span>
           </button>
         </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
-          {/* Type Selector Pills */}
+        {/* Form */}
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+          {/* Entry type */}
           <div>
-            <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">
-              Transaction Classification *
+            <label className="block text-sm font-semibold text-slate-700 mb-2">
+              Entry type
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
-                onClick={() => handleTypeChange('Inflow')}
-                className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl font-bold border transition text-center ${
-                  type === 'Inflow'
-                    ? 'bg-emerald-50 border-emerald-500 text-emerald-700 shadow-2xs'
-                    : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
+                onClick={() => setEntryType('Inflow')}
+                className={`flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl text-sm font-semibold border transition-all cursor-pointer ${
+                  entryType === 'Inflow'
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                    : 'bg-slate-50 text-slate-600 border-slate-200/90 hover:bg-slate-100 hover:text-slate-900'
                 }`}
               >
-                <span className="material-symbols-outlined text-[17px]">arrow_downward</span>
-                <span>Inflow (Receipt)</span>
+                <span className="material-symbols-outlined text-[16px]">south_west</span>
+                <span>Credit</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => handleTypeChange('Outflow')}
-                className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl font-bold border transition text-center ${
-                  type === 'Outflow'
-                    ? 'bg-rose-50 border-rose-500 text-rose-700 shadow-2xs'
-                    : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
+                onClick={() => setEntryType('Outflow')}
+                className={`flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl text-sm font-semibold border transition-all cursor-pointer ${
+                  entryType !== 'Inflow'
+                    ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                    : 'bg-slate-50 text-slate-600 border-slate-200/90 hover:bg-slate-100 hover:text-slate-900'
                 }`}
               >
-                <span className="material-symbols-outlined text-[17px]">shopping_cart_checkout</span>
-                <span>Vendor Outflow</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleTypeChange('ExtraPayment')}
-                className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl font-bold border transition text-center ${
-                  type === 'ExtraPayment'
-                    ? 'bg-purple-50 border-purple-500 text-purple-700 shadow-2xs'
-                    : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[17px]">payments</span>
-                <span>Extra Payment (Salary / OpEx)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleTypeChange('Transfer')}
-                className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl font-bold border transition text-center ${
-                  type === 'Transfer'
-                    ? 'bg-blue-50 border-blue-500 text-blue-700 shadow-2xs'
-                    : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[17px]">sync_alt</span>
-                <span>Transfer</span>
+                <span className="material-symbols-outlined text-[16px]">north_east</span>
+                <span>Debit</span>
               </button>
             </div>
           </div>
 
-          {/* Account Selection */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+          {/* Employee (optional) */}
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+              Employee (optional)
+            </label>
+            <select
+              value={employee}
+              onChange={(e) => setEmployee(e.target.value)}
+              className="input-field"
+            >
+              <option value="">Select employee</option>
+              {employee && !employees.some((e) => e.fullName === employee) && (
+                <option value={employee}>{employee}</option>
+              )}
+              {employees.map((emp) => (
+                <option key={emp.id} value={emp.fullName}>
+                  {emp.fullName}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Date & Reference */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                {type === 'Transfer' ? 'From Bank / Cash Account *' : 'Bank / Cash Account *'}
+              <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                Date
               </label>
-              <select
-                value={accountId}
-                onChange={(e) => handleAccountChange(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-hidden focus:border-blue-500 font-medium"
-                required
-              >
-                {accounts.map(acc => (
-                  <option key={acc.id} value={acc.id}>
-                    {acc.accountName} ({acc.currency}) - {acc.entity}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {type === 'Transfer' ? (
-              <div>
-                <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                  To Destination Account *
-                </label>
-                <select
-                  value={transferToAccountId}
-                  onChange={(e) => setTransferToAccountId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-hidden focus:border-blue-500 font-medium"
-                  required
-                >
-                  {accounts.filter(a => a.id !== accountId).map(acc => (
-                    <option key={acc.id} value={acc.id}>
-                      {acc.accountName} ({acc.currency}) - {acc.entity}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : (
-              <div>
-                <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                  Operating Legal Entity
-                </label>
-                <input
-                  type="text"
-                  value={selectedAccount?.entity || 'Corporate Headquarters'}
-                  disabled
-                  className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-gray-50 text-gray-500 font-medium"
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Date & Voucher Reference */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-            <div>
-              <label className="block text-[11px] font-bold text-gray-600 mb-1">Transaction Date *</label>
               <input
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-hidden focus:border-blue-500"
+                className="input-field"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-gray-600 mb-1">Voucher / Ref # *</label>
+              <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                Reference
+              </label>
               <input
                 type="text"
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
-                placeholder="VR-2024-XXXX"
-                className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-hidden focus:border-blue-500 font-mono"
+                placeholder="Receipt, cheque, or transfer no."
+                className="input-field"
+              />
+            </div>
+          </div>
+
+          {/* Amount & Currency */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                Amount
+              </label>
+              <input
+                type="number"
+                step="any"
+                min="0.01"
+                value={amountNative}
+                onChange={(e) => setAmountNative(e.target.value)}
+                placeholder="0.00"
+                className="input-field font-mono"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-gray-600 mb-1">Accounting Category *</label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-hidden focus:border-blue-500"
-              >
-                {(CATEGORIES[type] || CATEGORIES.Inflow).map(cat => (
-                  <option key={cat} value={cat}>{cat}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Amount, Currency & Payment Mode */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-            <div className="sm:col-span-1">
-              <label className="block text-[11px] font-bold text-gray-600 mb-1">Amount *</label>
-              <div className="relative">
-                <input
-                  type="number"
-                  step="any"
-                  min="0.01"
-                  value={amountNative}
-                  onChange={(e) => setAmountNative(e.target.value)}
-                  placeholder="0.00"
-                  className="w-full pl-3 pr-14 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-hidden focus:border-blue-500 font-mono font-bold"
-                  required
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-gray-400">
-                  {currency}
-                </span>
-              </div>
-            </div>
-
-            <div className="sm:col-span-1">
-              <label className="block text-[11px] font-bold text-gray-600 mb-1">Currency</label>
+              <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                Currency
+              </label>
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-hidden focus:border-blue-500 font-bold"
+                className="input-field font-semibold"
               >
-                <option value="USD">USD ($)</option>
-                <option value="AED">AED (د.إ)</option>
-                <option value="INR">INR (₹)</option>
-                <option value="SAR">SAR (﷼)</option>
-              </select>
-            </div>
-
-            <div className="sm:col-span-1">
-              <label className="block text-[11px] font-bold text-gray-600 mb-1">Payment Instrument / Mode</label>
-              <select
-                value={paymentMode}
-                onChange={(e) => setPaymentMode(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-hidden focus:border-blue-500"
-              >
-                {PAYMENT_MODES.map(mode => (
-                  <option key={mode} value={mode}>{mode}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Counterparty & Description */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-[11px] font-bold text-gray-600">
-                  {type === 'Inflow' ? 'Received From (Client / Remitter) *' : type === 'Outflow' ? 'Paid To (Vendor / Beneficiary) *' : 'Counterparty Entity *'}
-                </label>
-                {companies.length > 0 && (
-                  <span className="text-[10px] text-gray-400 font-medium">Registered Company</span>
-                )}
-              </div>
-              <input
-                type="text"
-                list="company-list"
-                value={counterparty}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setCounterparty(val);
-                  const matched = companies.find(c => c.name.toLowerCase() === val.toLowerCase());
-                  if (matched && matched.currency) {
-                    setCurrency(matched.currency);
-                    const matchingAcc = accounts.find(a => a.currency === matched.currency);
-                    if (matchingAcc) setAccountId(matchingAcc.id);
-                  }
-                }}
-                placeholder={type === 'Inflow' ? 'e.g. Gulf Utilities Co.' : type === 'Outflow' ? 'e.g. DataCore Systems India Ltd' : 'Internal Treasury'}
-                className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-hidden focus:border-blue-500 font-semibold text-gray-900"
-                required
-              />
-              <datalist id="company-list">
-                {companies.map(c => (
-                  <option key={c.id || c.name} value={c.name}>
-                    {c.category} • {c.country} ({c.currency})
+                {CURRENCIES.map((cur) => (
+                  <option key={cur} value={cur}>
+                    {cur}
                   </option>
                 ))}
-              </datalist>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-gray-600 mb-1">Reconciliation Status</label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-hidden focus:border-blue-500 font-semibold"
-              >
-                <option value="Reconciled">Reconciled (Matched with Bank Statement)</option>
-                <option value="Cleared">Cleared (Funds Dispatched / Settled)</option>
-                <option value="Pending">Pending (In Transit / Unconfirmed)</option>
               </select>
             </div>
           </div>
 
-          {/* Description & Particulars */}
+          {/* Description */}
           <div>
-            <label className="block text-[11px] font-bold text-gray-600 mb-1">Particulars / Narration *</label>
-            <input
-              type="text"
+            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+              Description
+            </label>
+            <textarea
+              rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="e.g. Tranche milestone wire transfer received against approved invoice"
-              className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-hidden focus:border-blue-500"
+              placeholder="What was this transaction for?"
+              className="input-field resize-y"
               required
             />
           </div>
 
-          {/* Additional Notes */}
+          {/* Invoice file (optional) */}
           <div>
-            <label className="block text-[11px] font-bold text-gray-600 mb-1">Audit Notes / Cheque Details</label>
-            <textarea
-              rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Internal notes, wire verification code, bank slip remarks..."
-              className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-hidden focus:border-blue-500 resize-none"
+            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+              Invoice file (optional)
+            </label>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+              onChange={handleFileChange}
+              className="w-full border border-slate-200/90 rounded-xl px-3 py-2 text-sm text-slate-600 bg-white file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 transition cursor-pointer"
             />
+            {invoiceFile && (
+              <div className="mt-2 flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 text-xs text-slate-700">
+                <span className="truncate font-medium flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-[15px] text-blue-600">attach_file</span>
+                  {invoiceFile.name}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleRemoveFile}
+                  className="text-slate-400 hover:text-rose-600 transition shrink-0"
+                  title="Remove file"
+                >
+                  <span className="material-symbols-outlined text-[16px]">close</span>
+                </button>
+              </div>
+            )}
+            {fileError ? (
+              <p className="text-xs text-rose-600 mt-1.5 font-medium">{fileError}</p>
+            ) : (
+              <p className="text-xs text-slate-400 mt-1.5">PDF, JPG, or PNG, up to 10 MB.</p>
+            )}
           </div>
 
-          {/* Summary Box */}
-          <div className="bg-gray-50 rounded-xl p-3 border border-gray-200/80 flex items-center justify-between text-xs">
-            <span className="text-gray-500">Live Equivalent in Base USD:</span>
-            <span className="font-mono font-bold text-gray-900 text-sm">
-              ${amountNative && !isNaN(parseFloat(amountNative))
-                ? convertToUsd(parseFloat(amountNative), currency, exchangeRates).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-                : '0.00'
-              }
-            </span>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="pt-2 flex items-center justify-end gap-2 border-t border-gray-100">
+          {/* Footer Buttons */}
+          <div className="pt-2 flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-100 rounded-xl transition"
+              className="btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className={`px-5 py-2 text-xs font-bold text-white rounded-xl shadow-xs transition active:scale-95 flex items-center gap-1.5 ${
-                type === 'Inflow'
-                  ? 'bg-emerald-600 hover:bg-emerald-700'
-                  : type === 'Outflow'
-                  ? 'bg-rose-600 hover:bg-rose-700'
-                  : type === 'ExtraPayment'
-                  ? 'bg-purple-600 hover:bg-purple-700'
-                  : 'bg-blue-600 hover:bg-blue-700'
-              }`}
+              className="btn-primary"
             >
-              <span className="material-symbols-outlined text-[16px]">check_circle</span>
-              <span>Post to Cash Book</span>
+              {editingTxn ? 'Save changes' : 'Save entry'}
             </button>
           </div>
         </form>

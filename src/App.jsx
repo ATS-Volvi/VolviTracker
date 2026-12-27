@@ -31,7 +31,6 @@ const lazyWithRetry = (componentImport) =>
 const Login = lazyWithRetry(() => import('./pages/Login'));
 const Dashboard = lazyWithRetry(() => import('./pages/Dashboard'));
 const Employee = lazyWithRetry(() => import('./pages/Employee'));
-const Finance = lazyWithRetry(() => import('./pages/finance/Finance'));
 const ClientSideFinance = lazyWithRetry(() => import('./pages/finance/ClientSideFinance'));
 const ClientInvoicesPage = lazyWithRetry(() => import('./pages/finance/ClientInvoicesPage'));
 const ReceiptsPage = lazyWithRetry(() => import('./pages/finance/ReceiptsPage'));
@@ -43,6 +42,8 @@ const SupplierPaymentsPage = lazyWithRetry(() => import('./pages/finance/Supplie
 const ApAgeingPage = lazyWithRetry(() => import('./pages/finance/ApAgeingPage'));
 const SupplierStatementsPage = lazyWithRetry(() => import('./pages/finance/SupplierStatementsPage'));
 const CashBookFinance = lazyWithRetry(() => import('./pages/finance/CashBookFinance'));
+const CashBookInflowPage = lazyWithRetry(() => import('./pages/finance/CashBookInflowPage'));
+const CashBookOutflowPage = lazyWithRetry(() => import('./pages/finance/CashBookOutflowPage'));
 const TaxFinance = lazyWithRetry(() => import('./pages/finance/TaxFinance'));
 const CashFlowFinance = lazyWithRetry(() => import('./pages/finance/CashFlowFinance'));
 const MasterData = lazyWithRetry(() => import('./pages/masterData/MasterData'));
@@ -104,7 +105,7 @@ const App = () => {
     <div className="min-h-screen bg-gray-50 flex flex-col">
       <ScrollToTop />
       {user && <Sidebar isCollapsed={isCollapsed} onToggleCollapse={toggleCollapsed} />}
-      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${user ? (isCollapsed ? 'md:pl-[68px]' : 'md:pl-56') : ''}`}>
+      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${user ? (isCollapsed ? 'md:pl-[68px]' : 'md:pl-72') : ''}`}>
         <main className="flex-1">
           <Suspense fallback={<PageLoadingFallback />}>
             <Routes>
@@ -296,6 +297,14 @@ const App = () => {
                 element={<RouteGuard><CashBookFinance /></RouteGuard>}
               />
               <Route
+                path="/finance/cash-book/inflow"
+                element={<RouteGuard><CashBookInflowPage /></RouteGuard>}
+              />
+              <Route
+                path="/finance/cash-book/outflow"
+                element={<RouteGuard><CashBookOutflowPage /></RouteGuard>}
+              />
+              <Route
                 path="/finance/tax"
                 element={<RouteGuard><TaxFinance /></RouteGuard>}
               />
@@ -305,11 +314,11 @@ const App = () => {
               />
               <Route
                 path="/finance"
-                element={<RouteGuard><Finance /></RouteGuard>}
+                element={<RouteGuard><Navigate to="/finance/client-invoices" replace /></RouteGuard>}
               />
               <Route
                 path="/finance/*"
-                element={<RouteGuard><Finance /></RouteGuard>}
+                element={<RouteGuard><Navigate to="/finance/client-invoices" replace /></RouteGuard>}
               />
               <Route
                 path="/docs"

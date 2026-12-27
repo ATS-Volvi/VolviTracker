@@ -151,7 +151,7 @@ export default function SupplierStatementsPage() {
     exchangeRates
   ]);
 
-  const { summary, displayLedger, totalCount } = statementReport;
+  const { summary, ledger = [], displayLedger } = statementReport;
 
   // Filter displayLedger with live search query
   const filteredLedger = useMemo(() => {
@@ -168,56 +168,80 @@ export default function SupplierStatementsPage() {
     );
   }, [displayLedger, search]);
 
-  // KPI Metrics formatted for FinanceKpiCards
+  // KPI Metrics formatted for FinanceKpiCards (6-card layout matching Client Statements)
   const kpiData = useMemo(() => {
+    const openingBal = summary.openingBalance || 0;
+    const totalBills = summary.totalBills || 0;
+    const totalPayments = summary.totalPayments || 0;
+    const creditNotes = summary.creditNotes || 0;
+    const closingBal = summary.closingBalance || 0;
+    const txnCount = ledger.filter((r) => !r.isOpeningBalanceRow).length;
+    const billCount = ledger.filter((r) => r.type === 'Supplier Invoice').length;
+    const paymentCount = ledger.filter((r) => r.type === 'Payment').length;
+
     return [
       {
-        id: 'opening',
-        title: 'Opening Balance',
-        value: summary.openingBalance,
+        id: 'opening-balance',
+        label: 'OPENING BALANCE',
+        value: openingBal,
         currency,
-        change: `Brought forward as of ${startDate}`,
-        changeType: 'neutral',
-        icon: 'history'
+        icon: 'account_balance',
+        iconColor: 'text-gray-500',
+        subtext: `Balance before ${startDate || 'start'}`,
+        subtextColor: 'text-gray-500'
       },
       {
-        id: 'bills',
-        title: 'Total Bills Recorded',
-        value: summary.totalBills,
+        id: 'total-bills',
+        label: 'TOTAL BILLS (+)',
+        value: totalBills,
         currency,
-        change: 'Vendor liabilities in period (+)',
-        changeType: 'increase',
-        icon: 'receipt_long'
+        icon: 'receipt',
+        iconColor: 'text-blue-500',
+        subtext: `${billCount} supplier bills`,
+        subtextColor: 'text-blue-600'
       },
       {
-        id: 'payments',
-        title: 'Total Disbursements',
-        value: summary.totalPayments,
+        id: 'total-paid',
+        label: 'TOTAL PAID (-)',
+        value: totalPayments,
         currency,
-        change: 'Settlements / payments made (-)',
-        changeType: 'decrease',
-        icon: 'payments'
+        icon: 'payments',
+        iconColor: 'text-emerald-500',
+        subtext: `${paymentCount} settled payments`,
+        subtextColor: 'text-emerald-600'
       },
       {
-        id: 'credits',
-        title: 'Credit Notes / Adjustments',
-        value: summary.creditNotes,
+        id: 'credits-adjustments',
+        label: 'CREDITS & ADJUSTMENTS',
+        value: creditNotes,
         currency,
-        change: 'Vendor credit reductions (-)',
-        changeType: 'decrease',
-        icon: 'credit_card'
+        icon: 'price_check',
+        iconColor: 'text-purple-500',
+        subtext: creditNotes > 0 ? 'Applied to ledger' : 'No adjustments',
+        subtextColor: 'text-purple-600'
       },
       {
-        id: 'closing',
-        title: 'Closing Payable Balance',
-        value: summary.closingBalance,
+        id: 'closing-balance',
+        label: 'CLOSING BALANCE DUE',
+        value: closingBal,
         currency,
-        change: `Net liability due as of ${endDate}`,
-        changeType: summary.closingBalance > 0 ? 'increase' : 'neutral',
-        icon: 'account_balance_wallet'
+        icon: 'trending_up',
+        iconColor: closingBal > 0 ? 'text-amber-500' : 'text-emerald-500',
+        subtext: closingBal > 0 ? 'Outstanding balance' : 'Zero balance / Settled',
+        subtextColor: closingBal > 0 ? 'text-amber-600' : 'text-emerald-600'
+      },
+      {
+        id: 'period-transactions',
+        label: 'PERIOD TRANSACTIONS',
+        value: txnCount,
+        formatCurrency: false,
+        icon: 'list_alt',
+        iconColor: 'text-indigo-500',
+        subtext: `From ${startDate} to ${endDate}`,
+        subtextColor: 'text-gray-500'
       }
     ];
-  }, [summary, currency, startDate, endDate]);
+  }, [summary, ledger, currency, startDate, endDate]);
 
   // Export handlers
   const handleExport = (format) => {
@@ -383,76 +407,83 @@ export default function SupplierStatementsPage() {
 
   return (
     <div className="min-h-screen bg-[#FBFBFC] text-gray-900 pb-16">
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
-        {/* Header */}
+      <div className="w-full px-3 sm:px-4 pt-6 space-y-6">
+        {/* Page Header */}
         <FinancePageHeader
-          breadcrumbs={[
-            { label: 'Finance', href: '/finance' },
-            { label: 'Accounts Payable', href: '/finance/supplier-invoices' },
-            { label: 'Supplier Statements' }
-          ]}
           title="Supplier Statements"
           description="Review supplier bills, payments, adjustments and outstanding balances."
+          module="AP"
+          moduleName="Accounts Payable"
           primaryAction={{
             label: 'Preview Statement',
             icon: 'visibility',
             onClick: () => setStatementPreviewOpen(true)
           }}
-          actions={[
+          secondaryAction={{
+            label: 'Record Payment',
+            icon: 'payments',
+            onClick: () => setRecordPaymentOpen(true)
+          }}
+          exportActions={[
             {
-              label: 'Record Payment',
-              icon: 'add_circle',
-              onClick: () => setRecordPaymentOpen(true)
-            },
-            {
-              label: 'Export Excel',
-              icon: 'table_view',
-              onClick: () => handleExport('xlsx')
-            },
-            {
-              label: 'Export CSV',
-              icon: 'file_download',
-              onClick: () => handleExport('csv')
-            },
-            {
-              label: 'Print Statement',
+              label: 'Print',
+              title: 'Print Statement',
               icon: 'print',
               onClick: handlePrint
             },
             {
-              label: 'Email Statement',
+              label: 'Email',
+              title: 'Email Statement',
               icon: 'mail',
               onClick: handleEmailStatement
             }
           ]}
+          onExportXlsx={() => handleExport('xlsx')}
+          onExportCsv={() => handleExport('csv')}
         />
 
-        {/* Statement Generation Filter Controls */}
-        <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-xs">
-          <div className="flex items-center justify-between gap-4 mb-4 pb-3 border-b border-gray-100">
+        {error && <FinanceErrorBanner message={error} onRetry={loadData} />}
+
+        {/* Statement Generation & Scope Selector */}
+        <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-3">
             <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-indigo-600 text-lg">tune</span>
-              <span className="text-xs font-bold uppercase tracking-wider text-gray-700">
-                Statement Parameters
-              </span>
+              <span className="material-symbols-outlined text-blue-600 text-lg">manage_accounts</span>
+              <span className="text-sm font-bold text-gray-900">Statement Period & Supplier Account Scope</span>
             </div>
-            <span className="text-xs text-gray-500">
-              Select vendor and date range to recalculate the ledger and running balance
-            </span>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-gray-400">Ledger Currency:</span>
+              <div className="inline-flex rounded-xl border border-gray-200 p-0.5 bg-gray-50">
+                {['USD', 'AED', 'SAR', 'INR'].map((curr) => (
+                  <button
+                    key={curr}
+                    type="button"
+                    onClick={() => setCurrency(curr)}
+                    className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors ${
+                      currency === curr
+                        ? 'bg-white text-gray-900 shadow-xs'
+                        : 'text-gray-500 hover:text-gray-900'
+                    }`}
+                  >
+                    {curr}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-            {/* Supplier Select */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* Supplier Selector */}
             <div>
-              <label className="block text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-1">
-                Supplier / Vendor *
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                Select Supplier <span className="text-rose-500">*</span>
               </label>
               <select
                 value={selectedSupplier}
                 onChange={(e) => setSelectedSupplier(e.target.value)}
-                className="w-full text-xs bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 font-semibold text-gray-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:bg-white"
+                className="w-full text-xs font-medium border border-gray-200 rounded-xl px-3 py-2 bg-white text-gray-900 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
               >
-                <option value="ALL">All Suppliers (Consolidated)</option>
+                <option value="ALL">All Suppliers (Consolidated Ledger)</option>
                 {suppliersList.map((sup) => (
                   <option key={sup} value={sup}>
                     {sup}
@@ -463,141 +494,122 @@ export default function SupplierStatementsPage() {
 
             {/* Start Date */}
             <div>
-              <label className="block text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-1">
-                Start Date
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                From Date (Opening Bal)
               </label>
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-full text-xs bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 font-mono font-medium text-gray-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:bg-white"
+                className="w-full text-xs font-mono border border-gray-200 rounded-xl px-3 py-2 bg-white text-gray-900 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
               />
             </div>
 
             {/* End Date */}
             <div>
-              <label className="block text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-1">
-                End Date
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                To Date (Closing Bal)
               </label>
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="w-full text-xs bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 font-mono font-medium text-gray-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:bg-white"
+                className="w-full text-xs font-mono border border-gray-200 rounded-xl px-3 py-2 bg-white text-gray-900 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
               />
-            </div>
-
-            {/* Currency */}
-            <div>
-              <label className="block text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-1">
-                Currency
-              </label>
-              <select
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
-                className="w-full text-xs bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 font-semibold text-gray-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:bg-white"
-              >
-                <option value="USD">USD ($)</option>
-                <option value="INR">INR (₹)</option>
-                <option value="AED">AED (AED)</option>
-                <option value="SAR">SAR (SAR)</option>
-              </select>
             </div>
 
             {/* Statement Type */}
             <div>
-              <label className="block text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-1">
-                Statement View
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                Statement Type
               </label>
               <select
                 value={statementType}
                 onChange={(e) => setStatementType(e.target.value)}
-                className="w-full text-xs bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 font-semibold text-gray-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:bg-white"
+                className="w-full text-xs font-medium border border-gray-200 rounded-xl px-3 py-2 bg-white text-gray-900 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
               >
                 <option value="ALL">All Transactions</option>
-                <option value="OUTSTANDING">Outstanding / Unpaid Only</option>
-                <option value="SETTLED">Settled / Paid Only</option>
+                <option value="OUTSTANDING">Outstanding & Unpaid Only</option>
+                <option value="SETTLED">Settled Records Only</option>
               </select>
             </div>
           </div>
+
+          {/* Supplier Master Details Summary banner when a single supplier is selected */}
+          {currentSupplierDetails && (
+            <div className="bg-slate-50/80 rounded-xl p-3 border border-slate-100 text-xs flex flex-wrap items-center justify-between gap-3 text-gray-700">
+              <div className="flex items-center gap-3">
+                <span className="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 font-bold flex items-center justify-center text-xs">
+                  {(currentSupplierDetails.name || selectedSupplier).slice(0, 2).toUpperCase()}
+                </span>
+                <div>
+                  <span className="font-bold text-gray-900 mr-2">{currentSupplierDetails.name}</span>
+                  <span className="text-gray-500">{currentSupplierDetails.country || 'International'}</span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 text-gray-500">
+                {currentSupplierDetails.contactPerson && (
+                  <span>
+                    Contact: <strong className="text-gray-800">{currentSupplierDetails.contactPerson}</strong>
+                  </span>
+                )}
+                {currentSupplierDetails.contactEmail && (
+                  <span>
+                    Email: <strong className="text-gray-800">{currentSupplierDetails.contactEmail}</strong>
+                  </span>
+                )}
+                {currentSupplierDetails.taxId && (
+                  <span>
+                    Tax ID: <strong className="font-mono text-gray-800">{currentSupplierDetails.taxId}</strong>
+                  </span>
+                )}
+                {(currentSupplierDetails.paymentTerms || currentSupplierDetails.creditTerms) && (
+                  <span>
+                    Terms: <strong className="text-gray-800">{currentSupplierDetails.paymentTerms || currentSupplierDetails.creditTerms}</strong>
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Vendor Profile Header Summary (Zoho Books Style) */}
-        {selectedSupplier && selectedSupplier !== 'ALL' && (
-          <div className="bg-gradient-to-r from-indigo-900 to-slate-900 text-white rounded-2xl p-6 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-300">
-                Vendor Statement of Account
-              </span>
-              <h2 className="text-xl sm:text-2xl font-bold mt-1 text-white">
-                {selectedSupplier}
-              </h2>
-              <div className="flex flex-wrap items-center gap-4 text-xs text-indigo-200 mt-2 font-medium">
-                {currentSupplierDetails?.contactPerson && (
-                  <span>Attn: {currentSupplierDetails.contactPerson}</span>
-                )}
-                {currentSupplierDetails?.contactEmail && (
-                  <span>{currentSupplierDetails.contactEmail}</span>
-                )}
-                {currentSupplierDetails?.country && (
-                  <span>Country: {currentSupplierDetails.country}</span>
-                )}
-                <span>Payment Terms: {currentSupplierDetails?.paymentTerms || 'Net 30'}</span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-6 border-t md:border-t-0 md:border-l border-indigo-800/80 pt-4 md:pt-0 md:pl-8">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-300 block">
-                  Statement Period
-                </span>
-                <span className="text-sm font-bold font-mono text-white block mt-0.5">
-                  {startDate} to {endDate}
-                </span>
-              </div>
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-300 block">
-                  Closing Balance
-                </span>
-                <span className="text-lg sm:text-xl font-black font-mono text-amber-300 block mt-0.5">
-                  {formatFinanceCurrency(summary.closingBalance, currency)}
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Top KPI Summary Cards */}
+        {/* Top 6 KPI Summary Cards */}
         <FinanceKpiCards cards={kpiData} loading={loading} />
 
-        {/* Filter Bar with search */}
+        {/* Filter Bar with Search and Reset */}
         <FinanceFilterBar
           search={search}
           onSearchChange={setSearch}
-          searchPlaceholder="Search by ref, bill #, description..."
-          resultsCount={filteredLedger.length}
-          rightContent={
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setStatementPreviewOpen(true)}
-                className="px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors flex items-center gap-1.5"
-              >
-                <span className="material-symbols-outlined text-sm">print</span>
-                Formal Document
-              </button>
-            </div>
-          }
+          searchPlaceholder="Search statement by reference #, bill #, or description..."
+          onReset={() => {
+            setSearch('');
+            setStatementType('ALL');
+            const now = new Date();
+            setStartDate(`${now.getFullYear()}-01-01`);
+            setEndDate(getLocalDateString());
+          }}
         />
 
-        {/* Statement Transaction Table */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-xs overflow-hidden">
+        {/* Chronological Statement Ledger Table */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs text-gray-500 px-1">
+            <span className="font-semibold text-gray-700">
+              {selectedSupplier === 'ALL'
+                ? 'Consolidated Supplier Master Ledger'
+                : `Supplier Ledger: ${selectedSupplier}`}
+            </span>
+            <span className="font-mono text-gray-400">
+              {filteredLedger.length} ledger entries ({startDate} → {endDate})
+            </span>
+          </div>
+
           <FinanceDataTable
             columns={columns}
             data={filteredLedger}
             loading={loading}
-            emptyTitle="No statement transactions found"
-            emptyDescription="Try selecting another vendor or broadening the start and end date range."
+            emptyTitle="No statement entries found"
+            emptyDescription="There are no transactions recorded for the selected supplier and date range."
             onRowClick={(row) => handleViewTransaction(row)}
           />
         </div>

@@ -79,7 +79,7 @@ export default function FinanceKpiCards({
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 uppercase tracking-wider truncate">
-                  {card.label}
+                  {card.label || card.title}
                 </span>
                 {card.icon && (
                   <span className={`material-symbols-outlined text-[18px] shrink-0 ${card.iconColor || 'text-gray-400'}`}>
@@ -100,14 +100,14 @@ export default function FinanceKpiCards({
               </div>
             </div>
 
-            {card.subtext && (
+            {(card.subtext || card.change) && (
               <div className="text-[11px] sm:text-xs text-gray-500 font-medium mt-2 flex items-center gap-1 truncate">
                 {card.subtextIcon && (
                   <span className={`material-symbols-outlined text-[13px] shrink-0 ${card.subtextColor || 'text-gray-400'}`}>
                     {card.subtextIcon}
                   </span>
                 )}
-                <span className={`truncate ${card.subtextColor || 'text-gray-500'}`}>{card.subtext}</span>
+                <span className={`truncate ${card.subtextColor || 'text-gray-500'}`}>{card.subtext || card.change}</span>
               </div>
             )}
           </div>

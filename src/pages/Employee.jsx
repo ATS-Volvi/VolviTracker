@@ -225,7 +225,7 @@ export const Employee = () => {
 
   return (
     <div className="w-full min-h-screen">
-      <main className="w-full px-4 sm:px-8 py-6 space-y-6">
+      <main className="w-full px-3 sm:px-4 py-6 space-y-6">
         <section className="card p-5">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div className="flex items-start gap-4">

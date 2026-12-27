@@ -87,10 +87,10 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
 
   // Cash Book subpages
   const isCashBookAllActive = location.pathname === '/finance/cash-book' && (!currentStream || currentStream === 'all') && !currentAction;
-  const isCashBookInflowActive = location.pathname === '/finance/cash-book' && currentStream === 'inflow';
-  const isCashBookOutflowActive = location.pathname === '/finance/cash-book' && currentStream === 'outflow';
+  const isCashBookInflowActive = location.pathname === '/finance/cash-book/inflow' || (location.pathname === '/finance/cash-book' && currentStream === 'inflow');
+  const isCashBookOutflowActive = location.pathname === '/finance/cash-book/outflow' || (location.pathname === '/finance/cash-book' && currentStream === 'outflow');
   const isCashBookAddActive = location.pathname === '/finance/cash-book' && ['add-entry', 'add'].includes(currentAction);
-  const isCashBookActive = location.pathname === '/finance/cash-book';
+  const isCashBookActive = location.pathname.startsWith('/finance/cash-book');
   const isTaxActive = location.pathname.startsWith('/finance/tax');
   const isCashFlowActive = location.pathname.startsWith('/finance/cash-flow');
 
@@ -342,7 +342,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                       </div>
                       <div className="py-1 space-y-0.5">
                         <Link
-                          to="/finance/cash-book?stream=all"
+                          to="/finance/cash-book"
                           className={`flex items-center gap-2 px-3 py-1.5 text-xs rounded-xl font-semibold transition ${isCashBookAllActive ? 'bg-blue-50 text-blue-600 font-bold' : 'text-gray-700 hover:bg-gray-50'
                             }`}
                         >
@@ -350,7 +350,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                           <span>All Transactions</span>
                         </Link>
                         <Link
-                          to="/finance/cash-book?stream=inflow"
+                          to="/finance/cash-book/inflow"
                           className={`flex items-center gap-2 px-3 py-1.5 text-xs rounded-xl font-semibold transition ${isCashBookInflowActive ? 'bg-blue-50 text-blue-600 font-bold' : 'text-gray-700 hover:bg-gray-50'
                             }`}
                         >
@@ -358,7 +358,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                           <span>Inflow (Credit)</span>
                         </Link>
                         <Link
-                          to="/finance/cash-book?stream=outflow"
+                          to="/finance/cash-book/outflow"
                           className={`flex items-center gap-2 px-3 py-1.5 text-xs rounded-xl font-semibold transition ${isCashBookOutflowActive ? 'bg-blue-50 text-blue-600 font-bold' : 'text-gray-700 hover:bg-gray-50'
                             }`}
                         >
@@ -665,7 +665,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                       {cashBookOpen && (
                         <div className="ml-5 pl-3 border-l border-gray-200/90 space-y-0.5 py-1">
                           <Link
-                            to="/finance/cash-book?stream=all"
+                            to="/finance/cash-book"
                             className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isCashBookAllActive
                               ? 'bg-blue-50 text-blue-600 font-bold'
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
@@ -676,7 +676,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                             {isCashBookAllActive && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-blue-600" />}
                           </Link>
                           <Link
-                            to="/finance/cash-book?stream=inflow"
+                            to="/finance/cash-book/inflow"
                             className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isCashBookInflowActive
                               ? 'bg-blue-50 text-blue-600 font-bold'
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
@@ -687,7 +687,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                             {isCashBookInflowActive && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-blue-600" />}
                           </Link>
                           <Link
-                            to="/finance/cash-book?stream=outflow"
+                            to="/finance/cash-book/outflow"
                             className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isCashBookOutflowActive
                               ? 'bg-blue-50 text-blue-600 font-bold'
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
@@ -997,7 +997,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
 
         {/* Desktop Fixed Collapsible Sidebar */}
         <aside
-          className={`hidden md:flex md:flex-col md:fixed md:inset-y-0 z-40 overflow-visible transition-all duration-300 ${isCollapsed ? 'md:w-[68px]' : 'md:w-56'
+          className={`hidden md:flex md:flex-col md:fixed md:inset-y-0 z-40 overflow-visible transition-all duration-300 ${isCollapsed ? 'md:w-[68px]' : 'md:w-72'
             }`}
         >
           {renderSidebarContent(isCollapsed)}

@@ -313,7 +313,7 @@ export const SupplierSideFinance = () => {
   }
 
   return (
-    <div className="w-full min-h-screen bg-[#FBFBFC] px-4 sm:px-8 py-6 space-y-6 text-left">
+    <div className="w-full min-h-screen bg-[#FBFBFC] px-3 sm:px-4 py-6 space-y-6 text-left">
       {/* Top Banner & Header Bar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-gray-200/80 pb-5">
         <div>
@@ -364,39 +364,6 @@ export const SupplierSideFinance = () => {
           >
             <span className="material-symbols-outlined text-[16px]">receipt_long</span>
             <span>Supplier Invoices</span>
-            <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
-          </Link>
-        </div>
-      </div>
-
-      {/* Dedicated Page Breadcrumb Navigation */}
-      <div className="flex items-center justify-between text-xs pb-1">
-        <div className="flex items-center gap-2 text-gray-500 font-medium flex-wrap">
-          <Link to="/finance" className="hover:text-blue-600 transition flex items-center gap-1 font-semibold text-gray-600">
-            <span className="material-symbols-outlined text-[16px] text-blue-600">account_tree</span>
-            <span>Finance</span>
-          </Link>
-          <span className="text-gray-300">/</span>
-          <span className="text-gray-900 font-bold flex items-center gap-1.5">
-            <span>Purchases</span>
-            <span className="text-gray-300">/</span>
-            <span className="text-indigo-600 font-bold">Supplier POs</span>
-          </span>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link
-            to="/finance/supplier-invoices"
-            className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:underline flex items-center gap-1"
-          >
-            <span>Accounts Payable (AP)</span>
-            <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
-          </Link>
-          <span className="text-gray-300">|</span>
-          <Link
-            to="/finance/cash-book"
-            className="text-xs font-semibold text-emerald-600 hover:text-emerald-800 hover:underline flex items-center gap-1"
-          >
-            <span>Cash Book</span>
             <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
           </Link>
         </div>

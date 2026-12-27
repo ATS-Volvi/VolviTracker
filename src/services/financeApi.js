@@ -33,6 +33,13 @@ export const EMPTY_FINANCE_SUITE = {
 
 // In-memory cache for synchronous reads across UI components
 let inMemoryFinanceData = null;
+let lastFetchedAt = 0;
+let inFlightFetch = null;
+const FINANCE_CACHE_TTL_MS = 30_000;
+
+export function hasLoadedFinanceData() {
+  return Boolean(inMemoryFinanceData);
+}
 
 async function request(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`;
@@ -49,6 +56,11 @@ async function request(endpoint, options = {}) {
 
   const response = await fetch(url, config);
 
+  // Invalidate cache after any successful mutating request so subsequent fetches get fresh data
+  if (response.ok && options.method && options.method.toUpperCase() !== 'GET') {
+    lastFetchedAt = 0;
+  }
+
   if (!response.ok) {
     let errorMsg = `HTTP Error ${response.status}: ${response.statusText}`;
     try {
@@ -64,24 +76,39 @@ async function request(endpoint, options = {}) {
 }
 
 /**
- * Fetch all finance suite data from the server API
+ * Fetch all finance suite data from the server API (with 30s TTL & in-flight deduplication)
  */
-export async function fetchFinanceData() {
-  try {
-    const data = await request('/finance', { method: 'GET' });
-    inMemoryFinanceData = {
-      ...EMPTY_FINANCE_SUITE,
-      ...data,
-      kpis: calculateKpis(data)
-    };
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('volvitech_finance_updated', { detail: inMemoryFinanceData }));
-    }
+export async function fetchFinanceData({ force = false } = {}) {
+  if (!force && inMemoryFinanceData && Date.now() - lastFetchedAt < FINANCE_CACHE_TTL_MS) {
     return inMemoryFinanceData;
-  } catch (err) {
-    console.error('[Finance API] Failed to fetch finance data:', err);
-    throw err;
   }
+
+  if (!force && inFlightFetch) {
+    return inFlightFetch;
+  }
+
+  inFlightFetch = (async () => {
+    try {
+      const data = await request('/finance', { method: 'GET' });
+      inMemoryFinanceData = {
+        ...EMPTY_FINANCE_SUITE,
+        ...data,
+        kpis: calculateKpis(data)
+      };
+      lastFetchedAt = Date.now();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('volvitech_finance_updated', { detail: inMemoryFinanceData }));
+      }
+      return inMemoryFinanceData;
+    } catch (err) {
+      console.error('[Finance API] Failed to fetch finance data:', err);
+      throw err;
+    } finally {
+      inFlightFetch = null;
+    }
+  })();
+
+  return inFlightFetch;
 }
 
 /**
@@ -169,6 +196,7 @@ export function saveFinanceData(data) {
   };
 
   inMemoryFinanceData = enriched;
+  lastFetchedAt = Date.now();
 
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('volvitech_finance_updated', { detail: enriched }));

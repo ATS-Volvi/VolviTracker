@@ -205,7 +205,7 @@ export const CashFlowFinance = () => {
   }
 
   return (
-    <div className="w-full min-h-screen bg-[#FBFBFC] px-4 sm:px-8 py-6 space-y-6 text-left">
+    <div className="w-full min-h-screen bg-[#FBFBFC] px-3 sm:px-4 py-6 space-y-6 text-left">
       {/* Top Banner & Header Bar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-gray-200/80 pb-5">
         <div>

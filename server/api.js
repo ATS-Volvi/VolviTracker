@@ -340,8 +340,27 @@ export async function apiHandler(req, res, _next) {
         return sendJson(res, 401, { error: 'Invalid email or password' });
       }
 
-      // Check account active status
-      const accountStatus = await getUserAccountStatus(userRow.id);
+      const storedHash = userRow.password_hash || '';
+      const verifyPasswordPromise = (async () => {
+        if (storedHash.startsWith('$2')) {
+          return { isValid: await bcrypt.compare(password, storedHash), needsRehash: false };
+        }
+        if (storedHash) {
+          const sha256 = crypto.createHash('sha256').update(password).digest('hex');
+          if (sha256 === storedHash) {
+            return { isValid: true, needsRehash: true };
+          }
+        }
+        return { isValid: false, needsRehash: false };
+      })();
+
+      // Run account status check, RBAC lookup, and password verification in parallel
+      const [accountStatus, rbac, pwCheck] = await Promise.all([
+        getUserAccountStatus(userRow.id),
+        getUserRolesAndPermissions(userRow.id),
+        verifyPasswordPromise
+      ]);
+
       if (!accountStatus.isActive) {
         return sendJson(res, 403, {
           error: 'Account deactivated. Please contact an administrator.',
@@ -349,40 +368,23 @@ export async function apiHandler(req, res, _next) {
         });
       }
 
-      const storedHash = userRow.password_hash || '';
-      let isValid = false;
-      let needsRehash = false;
-
-      if (storedHash.startsWith('$2')) {
-        isValid = await bcrypt.compare(password, storedHash);
-      } else if (storedHash) {
-        // Legacy SHA-256 verification
-        const sha256 = crypto.createHash('sha256').update(password).digest('hex');
-        if (sha256 === storedHash) {
-          isValid = true;
-          needsRehash = true;
-        }
-      }
-
-      if (!isValid) {
-        await recordUserLoginFailure(userRow.id);
+      if (!pwCheck.isValid) {
+        recordUserLoginFailure(userRow.id).catch(() => {});
         return sendJson(res, 401, { error: 'Invalid email or password' });
       }
 
-      // Record successful login
-      await recordUserLoginSuccess(userRow.id);
+      // Record successful login without blocking the response
+      recordUserLoginSuccess(userRow.id).catch(() => {});
 
       // Transparent migration: Re-hash legacy SHA-256 with bcrypt with per-user salt
-      if (needsRehash) {
-        const salt = await bcrypt.genSalt(10);
-        const newBcryptHash = await bcrypt.hash(password, salt);
-        await updatePasswordByEmail(email, newBcryptHash);
+      if (pwCheck.needsRehash) {
+        bcrypt.genSalt(10)
+          .then((salt) => bcrypt.hash(password, salt))
+          .then((newBcryptHash) => updatePasswordByEmail(email, newBcryptHash))
+          .catch(() => {});
       }
 
-      const [token, rbac] = await Promise.all([
-        signToken(userRow),
-        getUserRolesAndPermissions(userRow.id)
-      ]);
+      const token = await signToken(userRow);
 
       return sendJson(res, 200, {
         token,

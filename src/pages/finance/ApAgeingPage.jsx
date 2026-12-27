@@ -313,39 +313,27 @@ export default function ApAgeingPage() {
 
   return (
     <div className="min-h-screen bg-[#FBFBFC] text-gray-900 pb-16 print:bg-white print:pb-0">
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+      <div className="w-full px-3 sm:px-4 pt-6 space-y-6">
         {/* Page Header */}
         <div className="print:hidden">
           <FinancePageHeader
-            breadcrumbs={[
-              { label: 'Finance', href: '/finance' },
-              { label: 'Accounts Payable', href: '/finance/supplier-invoices' },
-              { label: 'AP Ageing' }
-            ]}
             title="Accounts Payable Ageing"
-            description="Monitor supplier liabilities, overdue bills and upcoming payment obligations."
+            subtitle="Monitor supplier liabilities, overdue bills and upcoming payment obligations."
+            module="AP"
+            moduleName="Accounts Payable"
+            breadcrumbs={[{ label: 'AP Ageing' }]}
             primaryAction={{
               label: 'Immediate Obligations',
               icon: 'priority_high',
               onClick: () => setImmediateModalOpen(true)
             }}
-            actions={[
-              {
-                label: 'Export Excel',
-                icon: 'table_view',
-                onClick: () => handleExport('xlsx')
-              },
-              {
-                label: 'Export CSV',
-                icon: 'file_download',
-                onClick: () => handleExport('csv')
-              },
-              {
-                label: 'Print Report',
-                icon: 'print',
-                onClick: handlePrint
-              }
-            ]}
+            secondaryAction={{
+              label: 'Print Report',
+              icon: 'print',
+              onClick: handlePrint
+            }}
+            onExportXlsx={() => handleExport('xlsx')}
+            onExportCsv={() => handleExport('csv')}
           />
         </div>
 

@@ -1,12 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
-
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 html {
-  font-size: 15px;
+  font-size: 17px;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -16,6 +13,14 @@ body {
   letter-spacing: -0.011em;
   font-size: 1rem;
 }
+
+/* Elevate micro-copy slightly so it stays in proportion with the scaled base */
+:not(.material-symbols-outlined).text-\[9px\] { font-size: 10px; }
+:not(.material-symbols-outlined).text-\[10px\] { font-size: 11px; }
+:not(.material-symbols-outlined).text-\[11px\] { font-size: 12px; }
+:not(.material-symbols-outlined).text-\[11\.5px\] { font-size: 12.5px; }
+:not(.material-symbols-outlined).text-\[12px\] { font-size: 13px; }
+:not(.material-symbols-outlined).text-\[13px\] { font-size: 14px; }
 
 @layer components {
   .badge {

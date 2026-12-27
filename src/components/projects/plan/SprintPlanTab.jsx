@@ -150,22 +150,22 @@ const TaskStatusCell = ({ task, onStatusChange }) => {
   const dotColor = isOverdue
     ? 'bg-rose-600'
     : isDone
-    ? 'bg-emerald-600'
-    : rawStatus === 'In progress'
-    ? 'bg-blue-600'
-    : rawStatus === 'In review'
-    ? 'bg-sky-500'
-    : 'bg-gray-400';
+      ? 'bg-emerald-600'
+      : rawStatus === 'In progress'
+        ? 'bg-blue-600'
+        : rawStatus === 'In review'
+          ? 'bg-sky-500'
+          : 'bg-gray-400';
 
   const pillClass = isOverdue
     ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
     : isDone
-    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-    : rawStatus === 'In progress'
-    ? 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
-    : rawStatus === 'In review'
-    ? 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100'
-    : 'bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200';
+      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+      : rawStatus === 'In progress'
+        ? 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
+        : rawStatus === 'In review'
+          ? 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100'
+          : 'bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200';
 
   const options = ['Not started', 'In progress', 'In review', 'Done'];
 
@@ -191,20 +191,18 @@ const TaskStatusCell = ({ task, onStatusChange }) => {
                 onStatusChange(opt);
                 setIsOpen(false);
               }}
-              className={`w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-gray-50 transition cursor-pointer ${
-                rawStatus === opt ? 'bg-blue-50/70 text-blue-700 font-bold' : 'text-gray-700'
-              }`}
+              className={`w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-gray-50 transition cursor-pointer ${rawStatus === opt ? 'bg-blue-50/70 text-blue-700 font-bold' : 'text-gray-700'
+                }`}
             >
               <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  opt === 'Done'
-                    ? 'bg-emerald-600'
-                    : opt === 'In progress'
+                className={`w-1.5 h-1.5 rounded-full ${opt === 'Done'
+                  ? 'bg-emerald-600'
+                  : opt === 'In progress'
                     ? 'bg-blue-600'
                     : opt === 'In review'
-                    ? 'bg-sky-500'
-                    : 'bg-gray-400'
-                }`}
+                      ? 'bg-sky-500'
+                      : 'bg-gray-400'
+                  }`}
               />
               <span>{opt === 'Done' ? 'Completed' : opt}</span>
             </button>
@@ -215,7 +213,7 @@ const TaskStatusCell = ({ task, onStatusChange }) => {
   );
 };
 
-export function SprintPlanTab({ project }) {
+export function SprintPlanTab({ project, focusedSprintId = null, onClearFocusedSprint }) {
   const { user, isAdmin, isProjectManager, isProjectLead, canEditCompletionDate: authCanEditCompletion } = useAuth();
   const { tasks: allTasks = [], projects: allProjects = [], employees = [], addTask, updateTask, removeTask } = useData();
   const { addToast } = useToast();
@@ -226,16 +224,13 @@ export function SprintPlanTab({ project }) {
   const [planData, setPlanData] = useState({ sprints: [], tasks: [], gates: [], checklistItems: [] });
 
   // Filters
-  const [searchQuery, setSearchQuery] = useState('');
   const [phaseFilter, setPhaseFilter] = useState('ALL');
-  const [sprintFilter, setSprintFilter] = useState('ALL');
-  const [workstreamFilter, setWorkstreamFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [riskFilter, setRiskFilter] = useState('ALL');
-  const [gateFilter, setGateFilter] = useState('ALL');
+  const [priorityFilter, setPriorityFilter] = useState('ALL');
 
   // Collapsed sprints set
   const [collapsedSprints, setCollapsedSprints] = useState(new Set());
+  const [highlightedSprintId, setHighlightedSprintId] = useState(null);
   const [selectedTaskIds, setSelectedTaskIds] = useState(new Set());
 
   // Modals
@@ -292,6 +287,46 @@ export function SprintPlanTab({ project }) {
     window.addEventListener('project_plan_updated', handlePlanUpdated);
     return () => window.removeEventListener('project_plan_updated', handlePlanUpdated);
   }, [projectId, loadPlan]);
+
+  // Scroll to, expand, and briefly highlight a sprint navigated from Stage Gates
+  useEffect(() => {
+    if (!focusedSprintId || loading) return;
+    const targetId = String(focusedSprintId);
+    const exists = (planData.sprints || []).some((s) => String(s.id) === targetId);
+    if (!exists) return;
+
+    // Reset filters so the target sprint is always visible
+    setStatusFilter('ALL');
+    setPriorityFilter('ALL');
+    setPhaseFilter('ALL');
+
+    // Expand target sprint if collapsed
+    setCollapsedSprints((prev) => {
+      if (!prev.has(targetId)) return prev;
+      const next = new Set(prev);
+      next.delete(targetId);
+      return next;
+    });
+
+    setHighlightedSprintId(targetId);
+
+    const scrollTimer = setTimeout(() => {
+      const el = document.getElementById(`sprint-card-${targetId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      onClearFocusedSprint?.();
+    }, 80);
+
+    const clearHighlightTimer = setTimeout(() => {
+      setHighlightedSprintId((cur) => (cur === targetId ? null : cur));
+    }, 2400);
+
+    return () => {
+      clearTimeout(scrollTimer);
+      clearTimeout(clearHighlightTimer);
+    };
+  }, [focusedSprintId, loading, planData.sprints, onClearFocusedSprint]);
 
   // Unified list of tasks for this project
   const projectTasks = useMemo(() => {
@@ -407,21 +442,6 @@ export function SprintPlanTab({ project }) {
     return [];
   }, [employees]);
 
-  // Workstream and Gate options for filters
-  const workstreams = useMemo(() => {
-    const set = new Set();
-    projectTasks.forEach(t => {
-      const tags = getTaskTags(t);
-      tags.forEach(tag => set.add(tag));
-      if (t.workstream) set.add(t.workstream);
-    });
-    return Array.from(set).sort();
-  }, [projectTasks]);
-
-  const gateOptions = useMemo(() => {
-    return [...planData.gates].sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0));
-  }, [planData.gates]);
-
   // Filtered tasks
   const filteredTasks = useMemo(() => {
     return projectTasks.filter(t => {
@@ -435,64 +455,30 @@ export function SprintPlanTab({ project }) {
           return false;
         }
       }
-      if (sprintFilter !== 'ALL') {
-        let taskSprintId = null;
-        if (t.sprintPhase) {
-          const sp = planData.sprints.find(s => s.phase && normalizePhase(s.phase) === normalizePhase(t.sprintPhase));
-          if (sp) taskSprintId = sp.id;
-        }
-        if (!taskSprintId && t.sprintId) {
-          taskSprintId = t.sprintId;
-        }
-        if (String(taskSprintId || '') !== sprintFilter) return false;
-      }
-      if (workstreamFilter !== 'ALL') {
-        const tags = getTaskTags(t);
-        if (!tags.includes(workstreamFilter) && t.workstream !== workstreamFilter) return false;
-      }
-      if (gateFilter !== 'ALL' && String(t.gateId || '') !== gateFilter) return false;
 
-      const schedStatus = calculateTaskScheduleStatus({
-        percentComplete: String(t.status).toLowerCase() === 'done' ? 100 : 0,
-        actualCompletionDate: t.completedDate,
-        plannedFinish: t.dueDate
-      }, today);
+      if (statusFilter !== 'ALL') {
+        const rawStatus = String(t.status || 'Not started').trim();
+        const isDone = rawStatus.toLowerCase() === 'done';
+        const isOverdue = !isDone && getDueMeta(t.dueDate, t.status).isOverdue;
+        const effectiveStatus = isOverdue ? 'Overdue' : (isDone ? 'Completed' : rawStatus);
 
-      if (statusFilter !== 'ALL' && schedStatus !== statusFilter) return false;
-
-      const risk = calculateTaskRiskFlag({
-        percentComplete: String(t.status).toLowerCase() === 'done' ? 100 : 0,
-        actualCompletionDate: t.completedDate,
-        plannedFinish: t.dueDate
-      }, today);
-      if (riskFilter !== 'ALL' && risk !== riskFilter) return false;
-
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const code = (t.taskCode || t.code || '').toLowerCase();
-        const title = (t.name || t.title || '').toLowerCase();
-        const tags = getTaskTags(t).join(' ').toLowerCase();
-        const emps = getTaskAssignees(t).map(e => e.fullName.toLowerCase()).join(' ');
-        if (!code.includes(q) && !title.includes(q) && !tags.includes(q) && !emps.includes(q)) {
+        if (effectiveStatus.toLowerCase() !== statusFilter.toLowerCase()) {
           return false;
         }
       }
+
+      if (priorityFilter !== 'ALL') {
+        const pLower = String(t.priority || 'Medium').trim().toLowerCase();
+        if (priorityFilter === 'High') {
+          if (pLower !== 'high' && pLower !== 'critical') return false;
+        } else if (pLower !== priorityFilter.toLowerCase()) {
+          return false;
+        }
+      }
+
       return true;
     });
-  }, [projectTasks, planData.sprints, phaseFilter, sprintFilter, workstreamFilter, gateFilter, statusFilter, riskFilter, searchQuery, today, getTaskAssignees]);
-
-  // Sprints matching current filters, sorted in phase hierarchy order
-  const displayedSprints = useMemo(() => {
-    let list = sortSprintsByPhaseHierarchy(planData.sprints || []);
-    if (phaseFilter !== 'ALL') {
-      const norm = normalizePhase(phaseFilter);
-      list = list.filter(s => normalizePhase(s.phase) === norm);
-    }
-    if (sprintFilter !== 'ALL') {
-      list = list.filter(s => String(s.id) === sprintFilter);
-    }
-    return list;
-  }, [planData.sprints, phaseFilter, sprintFilter]);
+  }, [projectTasks, planData.sprints, phaseFilter, statusFilter, priorityFilter]);
 
   // Group filtered tasks by sprint
   const { tasksBySprint, unassignedTasks } = useMemo(() => {
@@ -527,6 +513,21 @@ export function SprintPlanTab({ project }) {
 
     return { tasksBySprint: map, unassignedTasks: unassigned };
   }, [planData.sprints, filteredTasks]);
+
+  const hasTaskFilter = statusFilter !== 'ALL' || priorityFilter !== 'ALL';
+
+  // Sprints matching current filters, sorted in phase hierarchy order
+  const displayedSprints = useMemo(() => {
+    let list = sortSprintsByPhaseHierarchy(planData.sprints || []);
+    if (phaseFilter !== 'ALL') {
+      const norm = normalizePhase(phaseFilter);
+      list = list.filter(s => normalizePhase(s.phase) === norm);
+    }
+    if (hasTaskFilter) {
+      list = list.filter(s => (tasksBySprint.get(String(s.id)) || []).length > 0);
+    }
+    return list;
+  }, [planData.sprints, phaseFilter, hasTaskFilter, tasksBySprint]);
 
   // Build tree hierarchy for tasks in each sprint
   const buildSprintHierarchy = (tasksList) => {
@@ -943,90 +944,107 @@ export function SprintPlanTab({ project }) {
         </div>
       ) : (
         <>
-          {/* Filter Bar */}
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
-            <div className="flex items-center gap-2 flex-nowrap overflow-x-auto pb-0.5">
-              {/* Search */}
-              <div className="relative flex-1 min-w-[180px]">
-                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">
-                  search
+          {/* Status & Priority Filter Buttons */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-4">
+              {/* Status Buttons */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+                  Status
                 </span>
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search task code, title, owner, workstream..."
-                  className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                />
-              </div>
-
-              {/* Sprint Filter */}
-              <select
-                value={sprintFilter}
-                onChange={(e) => setSprintFilter(e.target.value)}
-                className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white font-medium text-slate-700 shrink-0 max-w-[160px]"
-              >
-                <option value="ALL">All Sprints</option>
-                {sortSprintsByPhaseHierarchy(planData.sprints || []).map(s => {
-                  const rawCode = String(s.code || '').trim();
-                  const codeLabel = rawCode.toLowerCase().startsWith('sprint')
-                    ? rawCode
-                    : (/^\d+$/.test(rawCode) ? `Sprint ${rawCode}` : (rawCode ? `Sprint ${rawCode}` : 'Sprint'));
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter('ALL')}
+                  className={`inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                    statusFilter === 'ALL'
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  All
+                </button>
+                {[
+                  { value: 'Completed', dot: 'bg-emerald-600', active: 'bg-emerald-600 text-white border-emerald-600' },
+                  { value: 'Not started', dot: 'bg-slate-400', active: 'bg-slate-700 text-white border-slate-700' },
+                  { value: 'In progress', dot: 'bg-blue-600', active: 'bg-blue-600 text-white border-blue-600' },
+                  { value: 'In review', dot: 'bg-sky-500', active: 'bg-sky-600 text-white border-sky-600' },
+                  { value: 'Overdue', dot: 'bg-rose-600', active: 'bg-rose-600 text-white border-rose-600' }
+                ].map((opt) => {
+                  const isActive = statusFilter === opt.value;
                   return (
-                    <option key={s.id} value={String(s.id)}>{codeLabel} ({s.phase})</option>
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setStatusFilter(isActive ? 'ALL' : opt.value)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                        isActive
+                          ? `${opt.active} shadow-xs`
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                      }`}
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white' : opt.dot}`} />
+                      <span>{opt.value}</span>
+                    </button>
                   );
                 })}
-              </select>
+              </div>
 
-              {/* Workstream Filter */}
-              <select
-                value={workstreamFilter}
-                onChange={(e) => setWorkstreamFilter(e.target.value)}
-                className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white font-medium text-slate-700 shrink-0 max-w-[160px]"
-              >
-                <option value="ALL">All Workstreams</option>
-                {workstreams.map(ws => (
-                  <option key={ws} value={ws}>{ws}</option>
-                ))}
-              </select>
+              <span className="hidden sm:inline-block h-5 w-px bg-slate-200" />
 
-              {/* Gate Filter */}
-              <select
-                value={gateFilter}
-                onChange={(e) => setGateFilter(e.target.value)}
-                className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white font-medium text-slate-700 shrink-0 max-w-[150px]"
-              >
-                <option value="ALL">All Gates</option>
-                {gateOptions.map(g => (
-                  <option key={g.id} value={String(g.id)}>{g.code}: {g.name}</option>
-                ))}
-              </select>
-
-              {/* Status Filter */}
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white font-medium text-slate-700 shrink-0"
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="Completed">Completed</option>
-                <option value="On track">On track</option>
-                <option value="Due soon">Due soon</option>
-                <option value="Overdue">Overdue</option>
-              </select>
-
-              {/* Risk Filter */}
-              <select
-                value={riskFilter}
-                onChange={(e) => setRiskFilter(e.target.value)}
-                className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white font-medium text-slate-700 shrink-0"
-              >
-                <option value="ALL">All Risk Levels</option>
-                <option value="HIGH">High Risk</option>
-                <option value="MEDIUM">Medium Risk</option>
-                <option value="LOW">Low Risk</option>
-              </select>
+              {/* Priority Buttons */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+                  Priority
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPriorityFilter('ALL')}
+                  className={`inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                    priorityFilter === 'ALL'
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  All
+                </button>
+                {[
+                  { value: 'High', dot: 'bg-rose-600', active: 'bg-rose-600 text-white border-rose-600' },
+                  { value: 'Medium', dot: 'bg-amber-500', active: 'bg-amber-500 text-white border-amber-500' },
+                  { value: 'Low', dot: 'bg-slate-400', active: 'bg-slate-700 text-white border-slate-700' }
+                ].map((opt) => {
+                  const isActive = priorityFilter === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setPriorityFilter(isActive ? 'ALL' : opt.value)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                        isActive
+                          ? `${opt.active} shadow-xs`
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                      }`}
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white' : opt.dot}`} />
+                      <span>{opt.value}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+
+            {hasTaskFilter && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter('ALL');
+                  setPriorityFilter('ALL');
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[15px]">close</span>
+                <span>Clear filters</span>
+              </button>
+            )}
           </div>
 
           {/* 5. Sprint Accordions */}
@@ -1096,8 +1114,18 @@ export function SprintPlanTab({ project }) {
               }).length;
               const phaseTheme = getPhaseTheme(s.phase);
 
+              const isHighlighted = highlightedSprintId === String(s.id);
+
               return (
-                <div key={s.id} className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                <div
+                  key={s.id}
+                  id={`sprint-card-${s.id}`}
+                  className={`bg-white rounded-2xl border shadow-2xs overflow-hidden scroll-mt-6 transition-all duration-300 ${
+                    isHighlighted
+                      ? 'border-blue-500 ring-2 ring-blue-500/30 shadow-lg shadow-blue-500/10'
+                      : 'border-slate-200'
+                  }`}
+                >
                   {/* Sprint Collapsible Header */}
                   <div
                     onClick={() => toggleSprintCollapse(String(s.id))}
@@ -1308,17 +1336,16 @@ export function SprintPlanTab({ project }) {
                                 <tr
                                   key={t.id}
                                   ref={registerRow(t.id)}
-                                  className={`transition-colors duration-500 ${
-                                    isMoving
-                                      ? moveDir === 'down'
-                                        ? 'bg-emerald-50/90 ring-2 ring-emerald-400/80 shadow-lg shadow-emerald-500/10'
-                                        : 'bg-blue-50/90 ring-2 ring-blue-400/80 shadow-lg shadow-blue-500/10'
-                                      : isSelected
-                                        ? 'bg-blue-50/30 hover:bg-blue-50/50'
-                                        : isDone
-                                          ? 'bg-slate-50/30 hover:bg-slate-50/80'
-                                          : 'hover:bg-slate-50/80'
-                                  }`}
+                                  className={`transition-colors duration-500 ${isMoving
+                                    ? moveDir === 'down'
+                                      ? 'bg-emerald-50/90 ring-2 ring-emerald-400/80 shadow-lg shadow-emerald-500/10'
+                                      : 'bg-blue-50/90 ring-2 ring-blue-400/80 shadow-lg shadow-blue-500/10'
+                                    : isSelected
+                                      ? 'bg-blue-50/30 hover:bg-blue-50/50'
+                                      : isDone
+                                        ? 'bg-slate-50/30 hover:bg-slate-50/80'
+                                        : 'hover:bg-slate-50/80'
+                                    }`}
                                   style={{
                                     willChange: isMoving ? 'transform' : 'auto'
                                   }}
@@ -1424,20 +1451,17 @@ export function SprintPlanTab({ project }) {
                                           e.currentTarget?.blur();
                                           handleToggleComplete(t);
                                         }}
-                                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-500 ease-in-out focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1 ${
-                                          isDone ? 'bg-emerald-500 shadow-xs' : 'bg-slate-200 hover:bg-slate-300'
-                                        }`}
+                                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-500 ease-in-out focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1 ${isDone ? 'bg-emerald-500 shadow-xs' : 'bg-slate-200 hover:bg-slate-300'
+                                          }`}
                                         title={isDone ? `Completed! Click to mark In Progress` : `Click to mark "${t.name || t.title}" as Completed`}
                                       >
                                         <span
-                                          className={`pointer-events-none inline-flex items-center justify-center h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform duration-500 cubic-bezier(0.4, 0, 0.2, 1) ${
-                                            isDone ? 'translate-x-4' : 'translate-x-0'
-                                          }`}
+                                          className={`pointer-events-none inline-flex items-center justify-center h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform duration-500 cubic-bezier(0.4, 0, 0.2, 1) ${isDone ? 'translate-x-4' : 'translate-x-0'
+                                            }`}
                                         >
                                           <svg
-                                            className={`w-2.5 h-2.5 text-emerald-600 stroke-[3] transition-all duration-500 ease-in-out ${
-                                              isDone ? 'opacity-100 scale-100 rotate-0' : 'opacity-0 scale-50 -rotate-45'
-                                            }`}
+                                            className={`w-2.5 h-2.5 text-emerald-600 stroke-[3] transition-all duration-500 ease-in-out ${isDone ? 'opacity-100 scale-100 rotate-0' : 'opacity-0 scale-50 -rotate-45'
+                                              }`}
                                             fill="none"
                                             viewBox="0 0 24 24"
                                             stroke="currentColor"
@@ -1620,17 +1644,16 @@ export function SprintPlanTab({ project }) {
                           <tr
                             key={t.id}
                             ref={registerRow(t.id)}
-                            className={`transition-colors duration-500 ${
-                              isMoving
-                                ? moveDir === 'down'
-                                  ? 'bg-emerald-50/90 ring-2 ring-emerald-400/80 shadow-lg shadow-emerald-500/10'
-                                  : 'bg-blue-50/90 ring-2 ring-blue-400/80 shadow-lg shadow-blue-500/10'
-                                : isSelected
-                                  ? 'bg-blue-50/30 hover:bg-blue-50/50'
-                                  : isDone
-                                    ? 'bg-slate-50/30 hover:bg-slate-50/80'
-                                    : 'hover:bg-slate-50/80'
-                            }`}
+                            className={`transition-colors duration-500 ${isMoving
+                              ? moveDir === 'down'
+                                ? 'bg-emerald-50/90 ring-2 ring-emerald-400/80 shadow-lg shadow-emerald-500/10'
+                                : 'bg-blue-50/90 ring-2 ring-blue-400/80 shadow-lg shadow-blue-500/10'
+                              : isSelected
+                                ? 'bg-blue-50/30 hover:bg-blue-50/50'
+                                : isDone
+                                  ? 'bg-slate-50/30 hover:bg-slate-50/80'
+                                  : 'hover:bg-slate-50/80'
+                              }`}
                             style={{
                               willChange: isMoving ? 'transform' : 'auto'
                             }}
@@ -1709,20 +1732,17 @@ export function SprintPlanTab({ project }) {
                                     e.currentTarget?.blur();
                                     handleToggleComplete(t);
                                   }}
-                                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-500 ease-in-out focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1 ${
-                                    isDone ? 'bg-emerald-500 shadow-xs' : 'bg-slate-200 hover:bg-slate-300'
-                                  }`}
+                                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-500 ease-in-out focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1 ${isDone ? 'bg-emerald-500 shadow-xs' : 'bg-slate-200 hover:bg-slate-300'
+                                    }`}
                                   title={isDone ? `Completed! Click to mark In Progress` : `Click to mark "${t.name || t.title}" as Completed`}
                                 >
                                   <span
-                                    className={`pointer-events-none inline-flex items-center justify-center h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform duration-500 cubic-bezier(0.4, 0, 0.2, 1) ${
-                                      isDone ? 'translate-x-4' : 'translate-x-0'
-                                    }`}
+                                    className={`pointer-events-none inline-flex items-center justify-center h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform duration-500 cubic-bezier(0.4, 0, 0.2, 1) ${isDone ? 'translate-x-4' : 'translate-x-0'
+                                      }`}
                                   >
                                     <svg
-                                      className={`w-2.5 h-2.5 text-emerald-600 stroke-[3] transition-all duration-500 ease-in-out ${
-                                        isDone ? 'opacity-100 scale-100 rotate-0' : 'opacity-0 scale-50 -rotate-45'
-                                      }`}
+                                      className={`w-2.5 h-2.5 text-emerald-600 stroke-[3] transition-all duration-500 ease-in-out ${isDone ? 'opacity-100 scale-100 rotate-0' : 'opacity-0 scale-50 -rotate-45'
+                                        }`}
                                       fill="none"
                                       viewBox="0 0 24 24"
                                       stroke="currentColor"

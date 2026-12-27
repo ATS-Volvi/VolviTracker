@@ -423,7 +423,7 @@ const MasterData = ({ fixedSegment }) => {
   }
 
   return (
-    <div className="w-full min-h-screen bg-[#FBFBFC] px-4 sm:px-8 py-6 space-y-6 text-left">
+    <div className="w-full min-h-screen bg-[#FBFBFC] px-3 sm:px-4 py-6 space-y-6 text-left">
       {/* Top Banner / Breadcrumb & Header */}
       <MasterDataHeader
         activeSegment={activeSegment}

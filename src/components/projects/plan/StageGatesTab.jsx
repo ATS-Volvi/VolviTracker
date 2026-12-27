@@ -22,7 +22,7 @@ import { ApproveGateModal } from './ApproveGateModal';
 import { RevokeGateModal } from './RevokeGateModal';
 import { PlanImportModal } from './PlanImportModal';
 
-export function StageGatesTab({ project }) {
+export function StageGatesTab({ project, onSelectSprint }) {
   const { user, isAdmin } = useAuth();
   const { tasks: allTasks = [] } = useData();
   const { addToast } = useToast();
@@ -652,12 +652,26 @@ export function StageGatesTab({ project }) {
                           return (
                             <div
                               key={sp.id}
-                              className={`p-3 rounded-xl border bg-white shadow-2xs hover:shadow-xs transition space-y-2 ${spTheme.cardBorder}`}
+                              role={onSelectSprint ? 'button' : undefined}
+                              tabIndex={onSelectSprint ? 0 : undefined}
+                              onClick={() => onSelectSprint?.(sp.id)}
+                              onKeyDown={(e) => {
+                                if (onSelectSprint && (e.key === 'Enter' || e.key === ' ')) {
+                                  e.preventDefault();
+                                  onSelectSprint(sp.id);
+                                }
+                              }}
+                              title={onSelectSprint ? `View ${sp.code || sp.name} in Tasks & Sprint Plan` : undefined}
+                              className={`p-3 rounded-xl border bg-white shadow-2xs transition space-y-2 group ${spTheme.cardBorder} ${
+                                onSelectSprint
+                                  ? 'cursor-pointer hover:shadow-md hover:border-blue-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/30'
+                                  : 'hover:shadow-xs'
+                              }`}
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span className="font-black text-slate-900 text-xs tracking-tight">
+                                    <span className="font-black text-slate-900 group-hover:text-blue-600 transition text-xs tracking-tight">
                                       {sp.code}
                                     </span>
                                     <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold border ${spTheme.badge}`}>
@@ -668,9 +682,16 @@ export function StageGatesTab({ project }) {
                                     {sp.name || 'Sprint Deliverables'}
                                   </p>
                                 </div>
-                                <span className="text-[11px] font-black text-slate-800 font-mono shrink-0">
-                                  {spWeighted}%
-                                </span>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <span className="text-[11px] font-black text-slate-800 font-mono">
+                                    {spWeighted}%
+                                  </span>
+                                  {onSelectSprint && (
+                                    <span className="material-symbols-outlined text-[15px] text-slate-300 group-hover:text-blue-600 group-hover:translate-x-0.5 transition">
+                                      arrow_forward
+                                    </span>
+                                  )}
+                                </div>
                               </div>
 
                               {/* Progress bar */}

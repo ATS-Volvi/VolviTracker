@@ -61,7 +61,7 @@ export const TasksPage = () => {
   }, [projectTasks, baseTasks, activeProject]);
 
   return (
-    <div className="w-full min-h-screen bg-[#FBFBFC] px-4 sm:px-8 py-6 space-y-6 animate-fade-in">
+    <div className="w-full min-h-screen bg-[#FBFBFC] px-3 sm:px-4 py-6 space-y-6 animate-fade-in">
       {/* Top Breadcrumb & Navigation */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/80">
         <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-500 flex-wrap">

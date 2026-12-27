@@ -1,7 +1,11 @@
+import dns from 'node:dns';
 import 'dotenv/config';
 import bcrypt from 'bcryptjs';
 import { neon } from '@neondatabase/serverless';
 import * as seedFinance from './seedFinance.js';
+
+// Prefer IPv4 to avoid Windows/Node undici IPv6 connect timeouts against Neon endpoints
+dns.setDefaultResultOrder?.('ipv4first');
 
 const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
 
@@ -534,14 +538,34 @@ export const toDocDto = (row) => row ? ({
   updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : ''
 }) : null;
 
+const SCHEMA_VERSION = '2026-12-27-v1';
 let isInitialized = false;
+let initPromise = null;
 
 // Initialize database schema tables & seed if empty
 export async function initDb() {
   if (isInitialized) return;
+  if (initPromise) return initPromise;
 
-  try {
-    // 1. Employees Table
+  initPromise = (async () => {
+    try {
+      // Fast-path: if schema is already at SCHEMA_VERSION, skip 138+ DDL round-trips
+      if (process.env.SEED_FINANCE !== 'true') {
+        try {
+          const metaRows = await sql`
+            SELECT value FROM app_schema_meta WHERE key = 'schema_version' LIMIT 1;
+          `;
+          if (metaRows[0]?.value === SCHEMA_VERSION) {
+            isInitialized = true;
+            console.log(`[DB] Neon PostgreSQL schema up-to-date (${SCHEMA_VERSION}).`);
+            return;
+          }
+        } catch {
+          // Table doesn't exist yet on first boot — fall through to full initialization
+        }
+      }
+
+      // 1. Employees Table
     await sql`
       CREATE TABLE IF NOT EXISTS employees (
         id VARCHAR(100) PRIMARY KEY,
@@ -1530,12 +1554,29 @@ export async function initDb() {
       }
     }
 
+    await sql`
+      CREATE TABLE IF NOT EXISTS app_schema_meta (
+        key VARCHAR(100) PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      );
+    `;
+    await sql`
+      INSERT INTO app_schema_meta (key, value, updated_at)
+      VALUES ('schema_version', ${SCHEMA_VERSION}, NOW())
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW();
+    `;
+
     isInitialized = true;
-    console.log('[DB] Neon PostgreSQL schema ready.');
+    console.log(`[DB] Neon PostgreSQL schema ready (${SCHEMA_VERSION}).`);
   } catch (err) {
+    initPromise = null;
     console.error('[DB] Schema initialization error:', err);
     throw err;
   }
+  })();
+
+  return initPromise;
 }
 
 // Data retrieval for client hydration

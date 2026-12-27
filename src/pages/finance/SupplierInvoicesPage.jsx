@@ -617,11 +617,11 @@ export default function SupplierInvoicesPage() {
 
   return (
     <div className="min-h-screen bg-[#FBFBFC] text-gray-900 pb-16">
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+      <div className="w-full px-3 sm:px-4 pt-6 space-y-6">
       {/* Page Header */}
       <FinancePageHeader
         title="Supplier Invoices"
-        description="Manage vendor bills, invoice verification and outstanding liabilities."
+        subtitle="Manage vendor bills, invoice verification and outstanding liabilities."
         module="AP"
         moduleName="Accounts Payable"
         primaryAction={{
@@ -640,18 +640,8 @@ export default function SupplierInvoicesPage() {
             }
           }
         }}
-        exportActions={[
-          {
-            label: 'Export Vendor Bills (Excel)',
-            icon: 'table_view',
-            onClick: () => exportSupplierInvoicesToSpreadsheet(filteredInvoices, 'xlsx')
-          },
-          {
-            label: 'Export Vendor Bills (CSV)',
-            icon: 'description',
-            onClick: () => exportSupplierInvoicesToSpreadsheet(filteredInvoices, 'csv')
-          }
-        ]}
+        onExportXlsx={() => exportSupplierInvoicesToSpreadsheet(filteredInvoices, 'xlsx')}
+        onExportCsv={() => exportSupplierInvoicesToSpreadsheet(filteredInvoices, 'csv')}
       />
 
       {error && <FinanceErrorBanner message={error} onRetry={loadData} />}

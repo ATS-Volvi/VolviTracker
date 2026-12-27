@@ -396,7 +396,7 @@ const CompanyDossier = ({
   const isClient = company.category === 'Client';
 
   return (
-    <div className="w-full min-h-screen bg-[#FBFBFC] px-4 sm:px-8 py-6 space-y-6 text-left animate-fade-in">
+    <div className="w-full min-h-screen bg-[#FBFBFC] px-3 sm:px-4 py-6 space-y-6 text-left animate-fade-in">
       {/* Top Breadcrumb & Navigation */}
       <DossierHeader
         company={company}

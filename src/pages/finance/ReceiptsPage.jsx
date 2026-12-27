@@ -515,29 +515,23 @@ export default function ReceiptsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FBFBFC] text-gray-800 font-sans pb-16">
-      {/* Page Header */}
-      <div className="bg-white border-b border-gray-200/80 px-6 py-5">
+    <div className="min-h-screen bg-[#FBFBFC] text-gray-900 pb-16">
+      <div className="w-full px-3 sm:px-4 pt-6 space-y-6">
+        {/* Page Header */}
         <FinancePageHeader
           title="Receipts"
-          description="Track, allocate and reconcile payments received from clients."
-          breadcrumbs={[
-            { label: 'Finance', href: '/finance' },
-            { label: 'Accounts Receivable', href: '/finance/client-invoices' },
-            { label: 'Receipts', active: true }
-          ]}
+          subtitle="Track, allocate and reconcile payments received from clients."
+          module="AR"
+          moduleName="Accounts Receivable"
           primaryAction={{
-            label: '+ Record Receipt',
+            label: 'Record Receipt',
+            icon: 'add',
             onClick: handleRecordNewReceipt
           }}
-          exportActions={[
-            { label: 'Export Excel (.xlsx)', onClick: () => handleExport('xlsx') },
-            { label: 'Export CSV (.csv)', onClick: () => handleExport('csv') }
-          ]}
+          onExportXlsx={() => handleExport('xlsx')}
+          onExportCsv={() => handleExport('csv')}
         />
-      </div>
 
-      <div className="max-w-[1600px] mx-auto px-6 pt-6 space-y-6">
         {/* Top 5 KPI Cards */}
         {loading ? (
           <KpiCardsSkeleton count={5} columns="grid-cols-1 sm:grid-cols-2 lg:grid-cols-5" />
@@ -1256,7 +1250,7 @@ export default function ReceiptsPage() {
                   <span className="material-symbols-outlined text-sm text-teal-600">account_balance</span>
                   Treasury Reconciliation
                 </span>
-                <Link to="/finance" className="text-[10px] text-emerald-600 hover:underline font-bold">
+                <Link to="/finance/cash-book" className="text-[10px] text-emerald-600 hover:underline font-bold">
                   Open Cashbook →
                 </Link>
               </h4>
