@@ -120,7 +120,7 @@ export const VoidEntityModal = ({
               rows={3}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="e.g., Duplicate milestone invoice created in error; client requested credit cancellation."
+              placeholder=""
               disabled={isSubmitting}
               className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-colors"
             />

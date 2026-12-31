@@ -145,7 +145,7 @@ export const MeetingForm = ({ isOpen, open, onClose, initial = null, defaultDate
       <form onSubmit={submit} className="space-y-4">
         <div>
           <label className="mb-1 block text-xs font-semibold text-gray-600">Meeting Name</label>
-          <input className="input-field font-medium" value={form.name} onChange={set('name')} required placeholder="e.g. Design Review & Sync" />
+          <input className="input-field font-medium" value={form.name} onChange={set('name')} required placeholder="" />
         </div>
 
         {/* Multi-Attendee Picker - Searchable Dropdown */}
@@ -225,7 +225,7 @@ export const MeetingForm = ({ isOpen, open, onClose, initial = null, defaultDate
 
         <div>
           <label className="mb-1 block text-xs font-semibold text-gray-600">Meeting Link (optional)</label>
-          <input className="input-field" placeholder="https://meet.google.com/..." value={form.url} onChange={set('url')} />
+          <input className="input-field" placeholder="" value={form.url} onChange={set('url')} />
         </div>
 
         <div className="flex items-center justify-between pt-2 border-t border-gray-100">

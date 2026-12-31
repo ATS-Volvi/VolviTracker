@@ -311,7 +311,7 @@ const ChangeProfilePictureModal = ({ isOpen, onClose }) => {
               <label className="block text-xs font-semibold text-gray-700 mb-1">Direct Image URL</label>
               <input
                 type="url"
-                placeholder="https://example.com/avatar.jpg"
+                placeholder=""
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
                 className="input-field text-xs py-2"

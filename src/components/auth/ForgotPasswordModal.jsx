@@ -87,7 +87,7 @@ const ForgotPasswordModal = ({ isOpen, onClose, initialEmail = '' }) => {
             <input
               type="email"
               className="input-field text-sm"
-              placeholder="you@example.com"
+              placeholder=""
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required

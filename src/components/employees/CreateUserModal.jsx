@@ -369,7 +369,7 @@ export const CreateUserModal = ({ isOpen, onClose, onCreated }) => {
                   list="external-companies-list"
                   value={organization}
                   onChange={(e) => setOrganization(e.target.value)}
-                  placeholder={externalType === 'client' ? 'e.g., NexaCorp International Ltd.' : 'e.g., Amazon Web Services'}
+                  placeholder=""
                   className="input w-full text-xs py-2 px-3 bg-white"
                 />
                 <datalist id="external-companies-list">
@@ -416,7 +416,7 @@ export const CreateUserModal = ({ isOpen, onClose, onCreated }) => {
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="e.g. Marcus Vance"
+                placeholder=""
                 className="input w-full text-xs py-2 px-3"
               />
             </div>
@@ -430,7 +430,7 @@ export const CreateUserModal = ({ isOpen, onClose, onCreated }) => {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder={userType === 'internal' ? 'user@volvitech.com' : 'contact@partnercompany.com'}
+                placeholder=""
                 className="input w-full text-xs py-2 px-3"
               />
             </div>

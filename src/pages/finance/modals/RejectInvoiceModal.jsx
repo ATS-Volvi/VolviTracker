@@ -83,7 +83,7 @@ export default function RejectInvoiceModal({
             <textarea
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="State the reason for rejecting this bill (e.g. Rate variance against PO, unauthorized charges, defective deliverable)..."
+              placeholder=""
               rows={3}
               className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs text-gray-900 focus:bg-white focus:outline-hidden focus:border-rose-500"
               required

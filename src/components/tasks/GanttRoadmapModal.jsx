@@ -75,7 +75,7 @@ export const GanttRoadmapModal = ({
   onAddTask,
   onEditTask
 }) => {
-  const [viewTimeframe, setViewTimeframe] = useState('days'); // 'days', 'weeks', 'milestones'
+  const [viewTimeframe, setViewTimeframe] = useState('days'); // 'days', 'weeks', 'year', 'milestones'
   const [searchQuery, setSearchQuery] = useState('');
   const [filterSprint, setFilterSprint] = useState('ALL');
   const [filterPhase, setFilterPhase] = useState('ALL');
@@ -211,9 +211,66 @@ export const GanttRoadmapModal = ({
 
   const activeYear = activeMonthInfo.year;
   const activeMonthIndex = activeMonthInfo.monthIndex;
+  const isYearView = viewTimeframe === 'year';
+
   const daysInActiveMonth = useMemo(() => {
     return new Date(activeYear, activeMonthIndex + 1, 0).getDate();
   }, [activeYear, activeMonthIndex]);
+
+  // Full-year 52-week grid definition (Jan 1 – Dec 31 of activeYear)
+  const { yearWeeks, yearMonthGroups, yearStart, yearEnd, totalDaysInYear } = useMemo(() => {
+    const yStart = new Date(activeYear, 0, 1, 0, 0, 0, 0);
+    const yEnd = new Date(activeYear, 11, 31, 23, 59, 59, 999);
+    const msPerDay = 24 * 60 * 60 * 1000;
+    const totalDays = Math.round((new Date(activeYear + 1, 0, 1) - yStart) / msPerDay);
+
+    const weeks = [];
+    for (let w = 0; w < 52; w++) {
+      const startDayOfYear = w * 7; // 0-indexed
+      const endDayOfYear = w === 51 ? totalDays - 1 : Math.min((w + 1) * 7 - 1, totalDays - 1);
+      const sDate = new Date(activeYear, 0, 1 + startDayOfYear, 0, 0, 0, 0);
+      const eDate = new Date(activeYear, 0, 1 + endDayOfYear, 23, 59, 59, 999);
+      const midDate = new Date(activeYear, 0, 1 + Math.floor((startDayOfYear + endDayOfYear) / 2));
+      weeks.push({
+        weekNum: w + 1,
+        label: `W${w + 1}`,
+        startDate: sDate,
+        endDate: eDate,
+        monthIndex: midDate.getMonth(),
+        monthShort: midDate.toLocaleDateString('en-US', { month: 'short' })
+      });
+    }
+
+    // Group consecutive weeks under their month header
+    const monthGroups = [];
+    weeks.forEach((wk) => {
+      const last = monthGroups[monthGroups.length - 1];
+      if (last && last.monthIndex === wk.monthIndex) {
+        last.span += 1;
+      } else {
+        monthGroups.push({
+          monthIndex: wk.monthIndex,
+          label: wk.monthShort.toUpperCase(),
+          span: 1
+        });
+      }
+    });
+
+    return {
+      yearWeeks: weeks,
+      yearMonthGroups: monthGroups,
+      yearStart: yStart,
+      yearEnd: yEnd,
+      totalDaysInYear: totalDays
+    };
+  }, [activeYear]);
+
+  // Available years for Year view dropdown
+  const availableYears = useMemo(() => {
+    const set = new Set([activeYear, new Date().getFullYear()]);
+    availableMonths.forEach((m) => set.add(m.year));
+    return Array.from(set).sort((a, b) => a - b);
+  }, [availableMonths, activeYear]);
 
   // Today marker calculations
   const todayDate = useMemo(() => {
@@ -222,13 +279,36 @@ export const GanttRoadmapModal = ({
     return d;
   }, []);
   const isCurrentMonth = todayDate.getFullYear() === activeYear && todayDate.getMonth() === activeMonthIndex;
+  const isCurrentYear = todayDate.getFullYear() === activeYear;
   const todayDay = todayDate.getDate();
-  const todayLeftPercent = isCurrentMonth && todayDay >= 1 && todayDay <= daysInActiveMonth
-    ? ((todayDay - 0.5) / daysInActiveMonth) * 100
-    : null;
+  const todayLeftPercent = useMemo(() => {
+    if (isYearView) {
+      if (!isCurrentYear) return null;
+      const msPerDay = 24 * 60 * 60 * 1000;
+      const dayOfYear = Math.floor((todayDate - yearStart) / msPerDay) + 0.5;
+      return Math.max(0, Math.min(100, (dayOfYear / totalDaysInYear) * 100));
+    }
+    return isCurrentMonth && todayDay >= 1 && todayDay <= daysInActiveMonth
+      ? ((todayDay - 0.5) / daysInActiveMonth) * 100
+      : null;
+  }, [isYearView, isCurrentYear, isCurrentMonth, todayDate, yearStart, totalDaysInYear, todayDay, daysInActiveMonth]);
 
-  // Month navigation helpers
+  const handleSelectYear = (yr) => {
+    const nextYear = Number(yr);
+    const matchingMonth = availableMonths.find((m) => m.year === nextYear);
+    if (matchingMonth) {
+      setSelectedMonthKey(matchingMonth.key);
+    } else {
+      setSelectedMonthKey(`${nextYear}-${String(activeMonthIndex + 1).padStart(2, '0')}`);
+    }
+  };
+
+  // Month / Year navigation helpers
   const handlePrevMonth = () => {
+    if (isYearView) {
+      handleSelectYear(activeYear - 1);
+      return;
+    }
     const curIdx = availableMonths.findIndex(m => m.key === activeMonthInfo.key);
     if (curIdx > 0) {
       setSelectedMonthKey(availableMonths[curIdx - 1].key);
@@ -239,6 +319,10 @@ export const GanttRoadmapModal = ({
   };
 
   const handleNextMonth = () => {
+    if (isYearView) {
+      handleSelectYear(activeYear + 1);
+      return;
+    }
     const curIdx = availableMonths.findIndex(m => m.key === activeMonthInfo.key);
     if (curIdx >= 0 && curIdx < availableMonths.length - 1) {
       setSelectedMonthKey(availableMonths[curIdx + 1].key);
@@ -270,8 +354,9 @@ export const GanttRoadmapModal = ({
     const list = Array.isArray(tasks) ? tasks : [];
     if (list.length === 0) return [];
 
-    const monthStart = new Date(activeYear, activeMonthIndex, 1, 0, 0, 0, 0);
-    const monthEnd = new Date(activeYear, activeMonthIndex, daysInActiveMonth, 23, 59, 59, 999);
+    const periodStart = isYearView ? yearStart : new Date(activeYear, activeMonthIndex, 1, 0, 0, 0, 0);
+    const periodEnd = isYearView ? yearEnd : new Date(activeYear, activeMonthIndex, daysInActiveMonth, 23, 59, 59, 999);
+    const msPerDay = 24 * 60 * 60 * 1000;
 
     return list.map((t, idx) => {
       const taskName = (t.name || t.title || 'Untitled Task').trim();
@@ -312,9 +397,9 @@ export const GanttRoadmapModal = ({
         overallEnd = parsedCompleted;
       }
 
-      const overlapsActiveMonth = !(overallEnd < monthStart || overallStart > monthEnd);
-      const isPriorMonth = overallEnd < monthStart;
-      const isFutureMonth = overallStart > monthEnd;
+      const overlapsActiveMonth = !(overallEnd < periodStart || overallStart > periodEnd);
+      const isPriorMonth = overallEnd < periodStart;
+      const isFutureMonth = overallStart > periodEnd;
 
       // Construct timeline segments:
       // 1. Not completed: [baseStart, baseDue] -> in progress sky / overdue amber / planned slate
@@ -368,13 +453,33 @@ export const GanttRoadmapModal = ({
         }
       }
 
-      // Project rawSegments into the active month's 1..daysInActiveMonth grid
+      // Project rawSegments into the active month (1..daysInActiveMonth) OR full year (52 weeks) grid
       const activeSegments = [];
       rawSegments.forEach((seg) => {
         const segStartNorm = new Date(seg.sDate.getFullYear(), seg.sDate.getMonth(), seg.sDate.getDate(), 0, 0, 0);
         const segEndNorm = new Date(seg.eDate.getFullYear(), seg.eDate.getMonth(), seg.eDate.getDate(), 23, 59, 59);
 
-        if (segEndNorm < monthStart || segStartNorm > monthEnd) {
+        if (segEndNorm < periodStart || segStartNorm > periodEnd) {
+          return;
+        }
+
+        if (isYearView) {
+          const clampedStart = segStartNorm < periodStart ? periodStart : segStartNorm;
+          const clampedEnd = segEndNorm > periodEnd ? periodEnd : segEndNorm;
+          const startDayIdx = Math.max(0, Math.floor((clampedStart - periodStart) / msPerDay));
+          const endDayIdx = Math.min(totalDaysInYear - 1, Math.floor((clampedEnd - periodStart) / msPerDay));
+          const spanDays = Math.max(1, endDayIdx - startDayIdx + 1);
+          const left = (startDayIdx / totalDaysInYear) * 100;
+          const width = Math.max(1.1, (spanDays / totalDaysInYear) * 100);
+
+          activeSegments.push({
+            ...seg,
+            sDay: startDayIdx + 1,
+            eDay: endDayIdx + 1,
+            spanDays,
+            left,
+            width: Math.min(width, 100 - left)
+          });
           return;
         }
 
@@ -434,7 +539,7 @@ export const GanttRoadmapModal = ({
         isKeyMilestone: t.priority === 'High' || idx === 0 || idx === 2
       };
     });
-  }, [tasks, sprints, activeYear, activeMonthIndex, daysInActiveMonth, todayDate, getTaskAssignees]);
+  }, [tasks, sprints, activeYear, activeMonthIndex, daysInActiveMonth, isYearView, yearStart, yearEnd, totalDaysInYear, todayDate, getTaskAssignees]);
 
   // 4. Filtered tasks based on active search, sprint, phase, and timeframe
   const displayedTasks = useMemo(() => {
@@ -599,6 +704,17 @@ export const GanttRoadmapModal = ({
               </button>
               <button
                 type="button"
+                onClick={() => setViewTimeframe('year')}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                  viewTimeframe === 'year'
+                    ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Full Year (Weeks)
+              </button>
+              <button
+                type="button"
                 onClick={() => setViewTimeframe('milestones')}
                 className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
                   viewTimeframe === 'milestones'
@@ -737,39 +853,53 @@ export const GanttRoadmapModal = ({
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
                 </svg>
                 <h2 className="text-xs font-bold text-slate-800 tracking-wider uppercase">
-                  Timeline Grid • {activeMonthInfo.label}
+                  Timeline Grid • {isYearView ? `Full Year ${activeYear} (52 Weeks)` : activeMonthInfo.label}
                 </h2>
 
-                {/* Month Navigator */}
+                {/* Month / Year Navigator */}
                 <div className="flex items-center gap-1 ml-2 bg-slate-50 border border-slate-200 rounded-lg p-0.5 shadow-2xs">
                   <button
                     type="button"
                     onClick={handlePrevMonth}
                     className="p-1 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition cursor-pointer"
-                    title="Previous Month"
+                    title={isYearView ? 'Previous Year' : 'Previous Month'}
                   >
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
                     </svg>
                   </button>
 
-                  <select
-                    value={activeMonthInfo.key}
-                    onChange={(e) => setSelectedMonthKey(e.target.value)}
-                    className="text-xs font-bold text-slate-800 bg-transparent border-none focus:outline-none cursor-pointer px-1 py-0.5"
-                  >
-                    {availableMonths.map((m) => (
-                      <option key={m.key} value={m.key}>
-                        {m.label} ({m.count} items)
-                      </option>
-                    ))}
-                  </select>
+                  {isYearView ? (
+                    <select
+                      value={activeYear}
+                      onChange={(e) => handleSelectYear(e.target.value)}
+                      className="text-xs font-bold text-slate-800 bg-transparent border-none focus:outline-none cursor-pointer px-2 py-0.5"
+                    >
+                      {availableYears.map((yr) => (
+                        <option key={yr} value={yr}>
+                          {yr} (52 Weeks)
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <select
+                      value={activeMonthInfo.key}
+                      onChange={(e) => setSelectedMonthKey(e.target.value)}
+                      className="text-xs font-bold text-slate-800 bg-transparent border-none focus:outline-none cursor-pointer px-1 py-0.5"
+                    >
+                      {availableMonths.map((m) => (
+                        <option key={m.key} value={m.key}>
+                          {m.label} ({m.count} items)
+                        </option>
+                      ))}
+                    </select>
+                  )}
 
                   <button
                     type="button"
                     onClick={handleNextMonth}
                     className="p-1 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition cursor-pointer"
-                    title="Next Month"
+                    title={isYearView ? 'Next Year' : 'Next Month'}
                   >
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
@@ -782,11 +912,11 @@ export const GanttRoadmapModal = ({
                   type="button"
                   onClick={handleJumpToToday}
                   className={`px-2 py-1 rounded-lg text-xs font-bold border transition cursor-pointer ${
-                    isCurrentMonth
+                    (isYearView ? isCurrentYear : isCurrentMonth)
                       ? 'bg-rose-50 text-rose-700 border-rose-200'
                       : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                   }`}
-                  title="Jump timeline to current month"
+                  title={isYearView ? 'Jump timeline to current year' : 'Jump timeline to current month'}
                 >
                   ● Today
                 </button>
@@ -867,7 +997,7 @@ export const GanttRoadmapModal = ({
                 </div>
               </div>
 
-              {isCurrentMonth && (
+              {(isYearView ? isCurrentYear : isCurrentMonth) && (
                 <div className="flex items-center gap-1 text-[11px] text-rose-600 font-bold">
                   <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
                   <span>Red line marks Today ({formatShortDate(todayDate)})</span>
@@ -875,12 +1005,32 @@ export const GanttRoadmapModal = ({
               )}
             </div>
 
-            {/* Gantt Grid Matrix */}
-            <div className="overflow-x-auto border border-slate-200/80 rounded-xl bg-slate-50/40 relative shadow-2xs">
-              <div style={{ minWidth: `${Math.max(920, 260 + daysInActiveMonth * 26)}px` }}>
+            {/* Gantt Grid Matrix (shows ~8 rows initially, vertically & horizontally scrollable with sticky headers) */}
+            <div className="overflow-auto max-h-[488px] print:max-h-none print:overflow-visible custom-scrollbar border border-slate-200/80 rounded-xl bg-slate-50/40 relative shadow-2xs">
+              <div style={{ minWidth: isYearView ? `${260 + 52 * 34}px` : `${Math.max(920, 260 + daysInActiveMonth * 26)}px` }}>
                 
-                {/* 1. Optional Weeks Sub-Header */}
-                {viewTimeframe === 'weeks' && (
+                {/* Sticky Timeline Header (opaque backing prevents scrolled rows from bleeding through) */}
+                <div className="sticky top-0 z-30 bg-white">
+                {/* 1. Month Band Header (Full Year view) OR Weeks Sub-Header (Monthly Weeks view) */}
+                {isYearView ? (
+                  <div
+                    className="grid border-b border-slate-200/90 bg-indigo-50 text-[10px] font-bold text-indigo-900 select-none divide-x divide-indigo-100"
+                    style={{ gridTemplateColumns: `260px repeat(52, minmax(0, 1fr))` }}
+                  >
+                    <div className="py-1.5 px-3 uppercase tracking-wider font-extrabold text-indigo-900 sticky left-0 z-40 bg-slate-100 border-r border-slate-200">
+                      {activeYear} Months
+                    </div>
+                    {yearMonthGroups.map((mg) => (
+                      <div
+                        key={mg.monthIndex}
+                        className="py-1.5 text-center font-extrabold tracking-wider text-indigo-900 truncate px-1"
+                        style={{ gridColumn: `span ${mg.span} / span ${mg.span}` }}
+                      >
+                        {mg.label}
+                      </div>
+                    ))}
+                  </div>
+                ) : viewTimeframe === 'weeks' && (
                   <div
                     className="grid border-b border-slate-200/90 bg-indigo-50/60 text-[10px] font-bold text-indigo-900 select-none divide-x divide-indigo-100"
                     style={{ gridTemplateColumns: `260px repeat(${daysInActiveMonth}, minmax(0, 1fr))` }}
@@ -905,36 +1055,58 @@ export const GanttRoadmapModal = ({
                   </div>
                 )}
 
-                {/* 2. Header Row: Task Column + Day Columns (1..daysInActiveMonth) */}
+                {/* 2. Header Row: Task Column + Week Columns (W1..W52) OR Day Columns (1..daysInActiveMonth) */}
                 <div
-                  className="grid border-b border-slate-200 bg-slate-100/90 text-[10px] font-bold text-slate-600 select-none"
-                  style={{ gridTemplateColumns: `260px repeat(${daysInActiveMonth}, minmax(0, 1fr))` }}
+                  className="grid border-b border-slate-200 bg-slate-100 text-[10px] font-bold text-slate-600 select-none"
+                  style={{ gridTemplateColumns: isYearView ? `260px repeat(52, minmax(0, 1fr))` : `260px repeat(${daysInActiveMonth}, minmax(0, 1fr))` }}
                 >
-                  <div className="py-2.5 px-3 border-r border-slate-200 uppercase tracking-wider font-bold flex items-center justify-between">
+                  <div className={`py-2.5 px-3 border-r border-slate-200 uppercase tracking-wider font-bold flex items-center justify-between ${isYearView ? 'sticky left-0 z-40 bg-slate-100' : ''}`}>
                     <span>Task ({displayedTasks.length})</span>
                     <span className="text-[9px] text-slate-400 font-normal">Phase & Assignee</span>
                   </div>
-                  {Array.from({ length: daysInActiveMonth }, (_, i) => i + 1).map((day) => {
-                    const colDate = new Date(activeYear, activeMonthIndex, day);
-                    const isWeekend = colDate.getDay() === 0 || colDate.getDay() === 6;
-                    const isTodayCol = isCurrentMonth && day === todayDay;
-                    return (
-                      <div
-                        key={day}
-                        className={`py-2 text-center border-r border-slate-200/60 last:border-r-0 transition-colors ${
-                          isTodayCol
-                            ? 'bg-rose-500 text-white font-black shadow-xs ring-1 ring-rose-400'
-                            : isWeekend
-                            ? 'bg-slate-200/50 text-slate-400 font-medium'
-                            : 'hover:bg-slate-200/40'
-                        }`}
-                        title={`${formatShortDate(colDate)}${isTodayCol ? ' (Today)' : ''}`}
-                      >
-                        <span>{day}</span>
-                        {isTodayCol && <span className="block text-[7px] leading-tight font-extrabold uppercase">Today</span>}
-                      </div>
-                    );
-                  })}
+                  {isYearView
+                    ? yearWeeks.map((wk) => {
+                        const isTodayWeek =
+                          isCurrentYear && todayDate >= wk.startDate && todayDate <= wk.endDate;
+                        return (
+                          <div
+                            key={wk.weekNum}
+                            className={`py-2 text-center border-r border-slate-200/60 last:border-r-0 transition-colors ${
+                              isTodayWeek
+                                ? 'bg-rose-500 text-white font-black shadow-xs ring-1 ring-rose-400'
+                                : 'hover:bg-slate-200/40'
+                            }`}
+                            title={`${wk.label}: ${formatShortDate(wk.startDate)} – ${formatShortDate(wk.endDate)}${isTodayWeek ? ' (Current Week)' : ''}`}
+                          >
+                            <span>{wk.label}</span>
+                            {isTodayWeek && (
+                              <span className="block text-[7px] leading-tight font-extrabold uppercase">Now</span>
+                            )}
+                          </div>
+                        );
+                      })
+                    : Array.from({ length: daysInActiveMonth }, (_, i) => i + 1).map((day) => {
+                        const colDate = new Date(activeYear, activeMonthIndex, day);
+                        const isWeekend = colDate.getDay() === 0 || colDate.getDay() === 6;
+                        const isTodayCol = isCurrentMonth && day === todayDay;
+                        return (
+                          <div
+                            key={day}
+                            className={`py-2 text-center border-r border-slate-200/60 last:border-r-0 transition-colors ${
+                              isTodayCol
+                                ? 'bg-rose-500 text-white font-black shadow-xs ring-1 ring-rose-400'
+                                : isWeekend
+                                ? 'bg-slate-200/50 text-slate-400 font-medium'
+                                : 'hover:bg-slate-200/40'
+                            }`}
+                            title={`${formatShortDate(colDate)}${isTodayCol ? ' (Today)' : ''}`}
+                          >
+                            <span>{day}</span>
+                            {isTodayCol && <span className="block text-[7px] leading-tight font-extrabold uppercase">Today</span>}
+                          </div>
+                        );
+                      })}
+                </div>
                 </div>
 
                 {/* 3. Task Rows */}
@@ -942,13 +1114,13 @@ export const GanttRoadmapModal = ({
                   <div className="py-16 text-center text-slate-500 space-y-2 bg-white">
                     <span className="material-symbols-outlined text-4xl text-slate-300">event_busy</span>
                     <p className="text-sm font-semibold text-slate-700">No tasks match the selected timeline or filters.</p>
-                    <p className="text-xs text-slate-400">Try choosing another month or resetting your sprint/phase filters.</p>
+                    <p className="text-xs text-slate-400">Try choosing another period or resetting your sprint/phase filters.</p>
                   </div>
                 ) : (
                   <div className="divide-y divide-slate-100 bg-white relative">
 
                     {/* Today Vertical Guide Line */}
-                    {isCurrentMonth && todayLeftPercent !== null && (
+                    {(isYearView ? isCurrentYear : isCurrentMonth) && todayLeftPercent !== null && (
                       <div
                         className="absolute top-0 bottom-0 pointer-events-none z-20 flex flex-col items-center"
                         style={{ left: `calc(260px + (100% - 260px) * ${todayLeftPercent / 100})` }}
@@ -958,15 +1130,16 @@ export const GanttRoadmapModal = ({
                     )}
 
                     {displayedTasks.map((task) => {
+                      const colCount = isYearView ? 52 : daysInActiveMonth;
                       return (
                         <div
                           key={task.id}
                           className="grid items-center min-h-[46px] hover:bg-slate-50/80 transition group relative"
-                          style={{ gridTemplateColumns: `260px repeat(${daysInActiveMonth}, minmax(0, 1fr))` }}
+                          style={{ gridTemplateColumns: `260px repeat(${colCount}, minmax(0, 1fr))` }}
                         >
                           {/* Left Task Title Column */}
                           <div
-                            className="px-3 py-2 border-r border-slate-200 text-xs font-semibold text-slate-800 flex items-center justify-between gap-2 overflow-hidden"
+                            className={`px-3 py-2 border-r border-slate-200 text-xs font-semibold text-slate-800 flex items-center justify-between gap-2 overflow-hidden ${isYearView ? 'sticky left-0 z-10 bg-white' : ''}`}
                             title={`${task.name} (${task.status || 'Active'})`}
                           >
                             <div className="min-w-0 flex-1">
@@ -1009,17 +1182,17 @@ export const GanttRoadmapModal = ({
                             )}
                           </div>
 
-                          {/* Gantt Bar spanning day columns */}
+                          {/* Gantt Bar spanning day or week columns */}
                           <div
                             className="relative h-full flex items-center px-1"
-                            style={{ gridColumn: `span ${daysInActiveMonth} / span ${daysInActiveMonth}` }}
+                            style={{ gridColumn: `span ${colCount} / span ${colCount}` }}
                           >
-                            {/* Background day column lines */}
+                            {/* Background column lines */}
                             <div
                               className="absolute inset-0 grid pointer-events-none"
-                              style={{ gridTemplateColumns: `repeat(${daysInActiveMonth}, minmax(0, 1fr))` }}
+                              style={{ gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))` }}
                             >
-                              {Array.from({ length: daysInActiveMonth }).map((_, i) => (
+                              {Array.from({ length: colCount }).map((_, i) => (
                                 <div
                                   key={i}
                                   className="border-r border-slate-100 last:border-r-0 h-full"
@@ -1054,7 +1227,7 @@ export const GanttRoadmapModal = ({
                                   colorClass = 'bg-gradient-to-r from-rose-500 to-red-600 text-white shadow-xs';
                                   text = `Late (Done ${formatShortDate(task.parsedCompleted)})`;
                                 } else if (seg.type === 'overdue-amber') {
-                                  colorClass = 'bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-xs';
+                                  colorClass = 'bg-gradient-to-r from-rose-500 to-red-600 text-white shadow-xs';
                                   text = `Overdue (${formatShortDate(task.parsedDue)})`;
                                 } else if (seg.type === 'remaining-grey') {
                                   colorClass = 'bg-slate-300 text-slate-700 border border-slate-400/40 shadow-2xs';
@@ -1094,14 +1267,14 @@ export const GanttRoadmapModal = ({
                               <div className="relative z-10 flex items-center h-full px-2">
                                 <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-500 border border-slate-200">
                                   <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                                  <span>Completed prior month ({formatShortDate(task.parsedCompleted || task.parsedDue)})</span>
+                                  <span>Completed prior {isYearView ? 'year' : 'month'} ({formatShortDate(task.parsedCompleted || task.parsedDue)})</span>
                                 </span>
                               </div>
                             ) : task.isFutureMonth ? (
                               <div className="relative z-10 flex items-center h-full px-2">
                                 <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
                                   <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
-                                  <span>Scheduled next month ({formatShortDate(task.parsedStart)})</span>
+                                  <span>Scheduled next {isYearView ? 'year' : 'month'} ({formatShortDate(task.parsedStart)})</span>
                                 </span>
                               </div>
                             ) : null}
@@ -1141,7 +1314,7 @@ export const GanttRoadmapModal = ({
                     <th className="py-2 px-3 w-28">Phase</th>
                     <th className="py-2 px-3 text-center w-28">Start</th>
                     <th className="py-2 px-3 text-center w-28">Due Date</th>
-                    <th className="py-2 px-3 text-center w-32">Completed</th>
+                    <th className="py-2 px-3 text-center w-36 whitespace-nowrap">Completion Date</th>
                     <th className="py-2 px-3 text-center w-24">Priority</th>
                     <th className="py-2 px-3 text-center w-28">Status</th>
                   </tr>

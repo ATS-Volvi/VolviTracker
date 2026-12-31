@@ -279,7 +279,7 @@ export const DocFormModal = ({ isOpen, onClose, initialDoc = null, onSave }) => 
             <input
               type="text"
               required
-              placeholder="e.g. Engineering Onboarding & PR Checklist"
+              placeholder=""
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="input-field text-base font-semibold"
@@ -353,7 +353,7 @@ export const DocFormModal = ({ isOpen, onClose, initialDoc = null, onSave }) => 
               </label>
               <input
                 type="text"
-                placeholder="e.g. git, review, onboarding..."
+                placeholder=""
                 value={tagInput}
                 onChange={(e) => setTagInput(e.target.value)}
                 onKeyDown={handleAddTag}
@@ -386,7 +386,7 @@ export const DocFormModal = ({ isOpen, onClose, initialDoc = null, onSave }) => 
               </label>
               <input
                 type="url"
-                placeholder="https://docs.google.com/... or Figma link"
+                placeholder=""
                 value={externalUrl}
                 onChange={(e) => setExternalUrl(e.target.value)}
                 className="input-field text-xs"

@@ -36,7 +36,7 @@ export default function DossierAddStakeholderModal({
             <input
               type="text"
               required
-              placeholder="e.g. Alex Henderson"
+              placeholder=""
               value={newStakeholder.name}
               onChange={(e) => setNewStakeholder({ ...newStakeholder, name: e.target.value })}
               className="w-full px-3 py-2 border border-gray-200 rounded-xl"
@@ -47,7 +47,7 @@ export default function DossierAddStakeholderModal({
             <label className="block text-gray-700 font-semibold mb-1">Designation / Role</label>
             <input
               type="text"
-              placeholder="e.g. Head of Strategic Procurement"
+              placeholder=""
               value={newStakeholder.role}
               onChange={(e) => setNewStakeholder({ ...newStakeholder, role: e.target.value })}
               className="w-full px-3 py-2 border border-gray-200 rounded-xl"
@@ -59,7 +59,7 @@ export default function DossierAddStakeholderModal({
               <label className="block text-gray-700 font-semibold mb-1">Email</label>
               <input
                 type="email"
-                placeholder="alex@company.com"
+                placeholder=""
                 value={newStakeholder.email}
                 onChange={(e) => setNewStakeholder({ ...newStakeholder, email: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-200 rounded-xl"
@@ -81,7 +81,7 @@ export default function DossierAddStakeholderModal({
             <label className="block text-gray-700 font-semibold mb-1">Department</label>
             <input
               type="text"
-              placeholder="e.g. Finance & Treasury"
+              placeholder=""
               value={newStakeholder.dept}
               onChange={(e) => setNewStakeholder({ ...newStakeholder, dept: e.target.value })}
               className="w-full px-3 py-2 border border-gray-200 rounded-xl"

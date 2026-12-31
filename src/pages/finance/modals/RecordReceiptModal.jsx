@@ -429,7 +429,7 @@ export default function RecordReceiptModal({
               </label>
               <input
                 type="text"
-                placeholder="e.g. UTR-99210-FX, WIRE-2026-01"
+                placeholder=""
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
                 className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-mono"
@@ -464,7 +464,7 @@ export default function RecordReceiptModal({
             </label>
             <input
               type="text"
-              placeholder="e.g. Milestone settlement received via Fedwire"
+              placeholder=""
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"

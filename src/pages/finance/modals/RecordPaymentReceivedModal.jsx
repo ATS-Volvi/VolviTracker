@@ -283,7 +283,7 @@ const RecordPaymentReceivedModal = ({
             <input
               type="text"
               required
-              placeholder="e.g. UTR891240189 or WIRE-REF-9921"
+              placeholder=""
               value={reference}
               onChange={(e) => setReference(e.target.value)}
               className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-mono"

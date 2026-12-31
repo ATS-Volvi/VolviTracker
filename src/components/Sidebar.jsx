@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { useAppearance } from '../context/AppearanceContext';
 import { canAccessRoute } from '../utils/permissions';
 import { Avatar } from './widgets/Avatar';
 import ChangePasswordModal from './auth/ChangePasswordModal';
@@ -12,6 +13,16 @@ import iconLogo from '../assets/volvitech-icon.png';
 const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
   const { user, isAdmin, primaryRole, permissions, canManageProjects, logout } = useAuth();
   const { addToast } = useToast();
+  const {
+    isDark,
+    toggleTheme,
+    uiScale,
+    increaseScale,
+    decreaseScale,
+    resetScale,
+    canDecreaseScale,
+    canIncreaseScale
+  } = useAppearance();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -90,6 +101,7 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
   const isCashBookInflowActive = location.pathname === '/finance/cash-book/inflow' || (location.pathname === '/finance/cash-book' && currentStream === 'inflow');
   const isCashBookOutflowActive = location.pathname === '/finance/cash-book/outflow' || (location.pathname === '/finance/cash-book' && currentStream === 'outflow');
   const isCashBookAddActive = location.pathname === '/finance/cash-book' && ['add-entry', 'add'].includes(currentAction);
+  const isProjectFinancialsActive = location.pathname === '/finance/cash-book/project-financials';
   const isCashBookActive = location.pathname.startsWith('/finance/cash-book');
   const isTaxActive = location.pathname.startsWith('/finance/tax');
   const isCashFlowActive = location.pathname.startsWith('/finance/cash-flow');
@@ -137,13 +149,13 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
             <img
               src={iconLogo}
               alt="Volvitech"
-              className="h-8 w-8 object-contain"
+              className="h-8 w-8 object-contain volvitech-brand-icon"
             />
           ) : (
             <img
               src={logo}
               alt="Volvitech"
-              className="h-8 w-auto object-contain"
+              className="h-8 w-auto object-contain volvitech-brand-logo"
             />
           )}
         </Link>
@@ -708,6 +720,17 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                             <span>Add Entry</span>
                             {isCashBookAddActive && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-blue-600" />}
                           </Link>
+                          <Link
+                            to="/finance/cash-book/project-financials"
+                            className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${isProjectFinancialsActive
+                              ? 'bg-blue-50 text-blue-600 font-bold'
+                              : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                              }`}
+                          >
+                            <span className="material-symbols-outlined text-[16px] text-indigo-600">analytics</span>
+                            <span>Project Financials</span>
+                            {isProjectFinancialsActive && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-blue-600" />}
+                          </Link>
                         </div>
                       )}
                     </div>
@@ -832,6 +855,134 @@ const Sidebar = ({ isCollapsed = false, onToggleCollapse }) => {
             </div>
         )}
           </div>
+
+      {/* Appearance Controls (Dark Mode + Windows-style UI Scale) */}
+      <div className={`border-t border-gray-100 shrink-0 ${collapsed ? 'p-2 space-y-1.5' : 'px-3 py-2.5 space-y-2'}`}>
+        {collapsed ? (
+          <>
+            <div className="relative group">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="w-full flex items-center justify-center p-2 rounded-xl text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition cursor-pointer"
+                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              >
+                <span className="material-symbols-outlined text-[19px]">
+                  {isDark ? 'light_mode' : 'dark_mode'}
+                </span>
+              </button>
+              <div className="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-2.5 py-1 bg-gray-900 text-white text-xs font-medium rounded-lg shadow-lg whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50">
+                {isDark ? 'Light Mode' : 'Dark Mode'}
+              </div>
+            </div>
+
+            <div className="relative group">
+              <button
+                type="button"
+                onClick={resetScale}
+                className="w-full flex items-center justify-center py-1.5 px-1 rounded-xl text-[10px] font-bold font-mono text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition cursor-pointer"
+                title="UI Scale (hover to adjust, click to reset)"
+              >
+                {uiScale}%
+              </button>
+              <div className="absolute left-full top-1/2 -translate-y-1/2 ml-3 bg-white rounded-xl shadow-xl border border-gray-200 p-2 z-50 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-all flex items-center gap-1.5 whitespace-nowrap">
+                <button
+                  type="button"
+                  onClick={decreaseScale}
+                  disabled={!canDecreaseScale}
+                  className="w-6 h-6 rounded-lg border border-gray-200 flex items-center justify-center text-gray-700 hover:bg-gray-100 disabled:opacity-40 cursor-pointer"
+                  aria-label="Decrease UI scale"
+                >
+                  <span className="material-symbols-outlined text-[14px]">remove</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={resetScale}
+                  className="px-1.5 text-xs font-bold font-mono text-gray-800 hover:text-blue-600 cursor-pointer"
+                  title="Reset scale to 100%"
+                >
+                  {uiScale}%
+                </button>
+                <button
+                  type="button"
+                  onClick={increaseScale}
+                  disabled={!canIncreaseScale}
+                  className="w-6 h-6 rounded-lg border border-gray-200 flex items-center justify-center text-gray-700 hover:bg-gray-100 disabled:opacity-40 cursor-pointer"
+                  aria-label="Increase UI scale"
+                >
+                  <span className="material-symbols-outlined text-[14px]">add</span>
+                </button>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            {/* Dark Mode Toggle */}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="w-full flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-gray-50 transition cursor-pointer"
+              aria-label="Toggle dark mode"
+            >
+              <span className="flex items-center gap-2 text-xs font-semibold text-gray-700">
+                <span className="material-symbols-outlined text-[17px] text-gray-500">
+                  {isDark ? 'dark_mode' : 'light_mode'}
+                </span>
+                <span>Dark Mode</span>
+              </span>
+              <span
+                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ${
+                  isDark ? 'bg-blue-600' : 'bg-gray-200'
+                }`}
+              >
+                <span
+                  className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                    isDark ? 'translate-x-[18px]' : 'translate-x-0.5'
+                  }`}
+                />
+              </span>
+            </button>
+
+            {/* UI Scale / Zoom Control */}
+            <div className="flex items-center justify-between px-2 py-1 rounded-xl">
+              <span className="flex items-center gap-2 text-xs font-semibold text-gray-700">
+                <span className="material-symbols-outlined text-[17px] text-gray-500">zoom_in</span>
+                <span>UI Scale</span>
+              </span>
+              <div className="inline-flex items-center gap-1 bg-gray-100/80 border border-gray-200/80 rounded-lg p-0.5">
+                <button
+                  type="button"
+                  onClick={decreaseScale}
+                  disabled={!canDecreaseScale}
+                  className="w-6 h-6 rounded-md flex items-center justify-center text-gray-600 hover:bg-white hover:text-gray-900 disabled:opacity-35 disabled:cursor-not-allowed transition cursor-pointer"
+                  title="Decrease UI scale"
+                  aria-label="Decrease UI scale"
+                >
+                  <span className="material-symbols-outlined text-[14px]">remove</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={resetScale}
+                  className="min-w-[40px] text-center text-[11px] font-bold font-mono text-gray-800 hover:text-blue-600 transition cursor-pointer"
+                  title="Reset UI scale to 100%"
+                >
+                  {uiScale}%
+                </button>
+                <button
+                  type="button"
+                  onClick={increaseScale}
+                  disabled={!canIncreaseScale}
+                  className="w-6 h-6 rounded-md flex items-center justify-center text-gray-600 hover:bg-white hover:text-gray-900 disabled:opacity-35 disabled:cursor-not-allowed transition cursor-pointer"
+                  title="Increase UI scale"
+                  aria-label="Increase UI scale"
+                >
+                  <span className="material-symbols-outlined text-[14px]">add</span>
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
 
       {/* User Footer Section */}
         <div className={`border-t border-gray-100 relative shrink-0 ${collapsed ? 'p-2' : 'p-3'}`} ref={profileMenuRef}>

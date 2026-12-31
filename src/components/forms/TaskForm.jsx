@@ -699,7 +699,7 @@ export const TaskForm = ({ isOpen, open, onClose, initial = null, projects: proj
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-gray-700">Task Name</label>
-            <input className="input-field text-sm" value={form.name} onChange={set('name')} required placeholder="e.g. Design homepage hero" />
+            <input className="input-field text-sm" value={form.name} onChange={set('name')} required placeholder="" />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

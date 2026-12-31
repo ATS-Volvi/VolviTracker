@@ -629,6 +629,8 @@ export default function ClientStatementsPage() {
         isOpen={invoiceSpecimenOpen}
         onClose={() => setInvoiceSpecimenOpen(false)}
         invoice={selectedInvoiceForModal}
+        clientPos={data?.clientPos || []}
+        allInvoices={invoices || []}
       />
 
       {/* Receipt Specimen Modal */}

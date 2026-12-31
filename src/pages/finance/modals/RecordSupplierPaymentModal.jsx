@@ -523,7 +523,7 @@ export default function RecordSupplierPaymentModal({
                 type="text"
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
-                placeholder="e.g. UTR-9821092 / WIRE-CHASE"
+                placeholder=""
                 className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-mono text-gray-900 focus:bg-white focus:outline-hidden"
                 required
               />
@@ -537,7 +537,7 @@ export default function RecordSupplierPaymentModal({
                 type="text"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="e.g. Cleared via corporate treasury desk"
+                placeholder=""
                 className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-900 focus:bg-white focus:outline-hidden"
               />
             </div>

@@ -50,7 +50,7 @@ export default function DossierNotesTab({
           rows={4}
           value={overviewNotes}
           onChange={(e) => setOverviewNotes(e.target.value)}
-          placeholder={`Write text information for ${company.name} here... (e.g. key vendor agreements, escalation matrix, custom invoicing terms, branch addresses)`}
+          placeholder=""
           className="w-full text-xs p-3.5 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 leading-relaxed bg-gray-50/50"
         />
       </div>
@@ -155,7 +155,7 @@ export default function DossierNotesTab({
                   <label className="block text-gray-700 font-semibold mb-1 text-[11px]">Field Label</label>
                   <input
                     type="text"
-                    placeholder="e.g. Account Manager"
+                    placeholder=""
                     value={newFieldLabel}
                     onChange={(e) => setNewFieldLabel(e.target.value)}
                     className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs"
@@ -165,7 +165,7 @@ export default function DossierNotesTab({
                   <label className="block text-gray-700 font-semibold mb-1 text-[11px]">Field Text Value</label>
                   <input
                     type="text"
-                    placeholder="e.g. Sarah Jenkins (HQ)"
+                    placeholder=""
                     value={newFieldValue}
                     onChange={(e) => setNewFieldValue(e.target.value)}
                     className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs"

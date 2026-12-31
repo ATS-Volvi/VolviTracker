@@ -491,7 +491,7 @@ const IssueSupplierPOModal = ({
                 required
                 value={poNumber}
                 onChange={(e) => setPoNumber(e.target.value)}
-                placeholder="VOL-PO-2026002"
+                placeholder=""
                 className="w-full h-10 px-3 bg-white border border-gray-200 rounded-xl text-xs text-gray-900 placeholder:text-gray-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition shadow-2xs font-mono font-medium"
               />
             </div>

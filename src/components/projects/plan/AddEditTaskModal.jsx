@@ -222,7 +222,7 @@ export function AddEditTaskModal({
                 type="text"
                 value={taskCode}
                 onChange={(e) => setTaskCode(e.target.value)}
-                placeholder="e.g. T-001"
+                placeholder=""
                 required
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
@@ -288,7 +288,7 @@ export function AddEditTaskModal({
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Finalize governance framework, RACI, escalation path"
+              placeholder=""
               required
               className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
             />
@@ -301,7 +301,7 @@ export function AddEditTaskModal({
                 type="text"
                 value={workstream}
                 onChange={(e) => setWorkstream(e.target.value)}
-                placeholder="e.g. Governance, SIT, Data"
+                placeholder=""
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
             </div>
@@ -348,7 +348,7 @@ export function AddEditTaskModal({
                 type="text"
                 value={owner}
                 onChange={(e) => setOwner(e.target.value)}
-                placeholder="e.g. Volvitech PMO + Expertise Lead"
+                placeholder=""
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
             </div>
@@ -358,7 +358,7 @@ export function AddEditTaskModal({
                 type="text"
                 value={dependency}
                 onChange={(e) => setDependency(e.target.value)}
-                placeholder="e.g. Signed charter, Dev access"
+                placeholder=""
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
             </div>
@@ -404,7 +404,7 @@ export function AddEditTaskModal({
               rows={2}
               value={planningBasis}
               onChange={(e) => setPlanningBasis(e.target.value)}
-              placeholder="e.g. Charter phase window / proposed task breakdown"
+              placeholder=""
               className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
             />
           </div>

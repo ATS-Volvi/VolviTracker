@@ -506,7 +506,7 @@ export const ProjectForm = ({ isOpen, onClose, initial = null, isPage = false, h
                 value={form.name}
                 onChange={set('name')}
                 required
-                placeholder="e.g. Mobile App Redesign"
+                placeholder=""
               />
             </div>
 
@@ -526,7 +526,7 @@ export const ProjectForm = ({ isOpen, onClose, initial = null, isPage = false, h
                     }
                   }}
                   options={clientsList}
-                  placeholder="e.g. Acme Corp / Sarah Jenkins"
+                  placeholder=""
                   inputClassName="input-field text-sm h-10"
                 />
               </div>
@@ -539,7 +539,7 @@ export const ProjectForm = ({ isOpen, onClose, initial = null, isPage = false, h
                   className="input-field text-sm"
                   value={form.refererName || ''}
                   onChange={set('refererName')}
-                  placeholder="e.g. Michael Scott / Partner Agency"
+                  placeholder=""
                 />
               </div>
             </div>
@@ -601,7 +601,7 @@ export const ProjectForm = ({ isOpen, onClose, initial = null, isPage = false, h
                       className="input-field text-sm pr-7"
                       value={form.pocName || ''}
                       onChange={set('pocName')}
-                      placeholder="e.g. Alex Rivera"
+                      placeholder=""
                       autoFocus
                     />
                     {availableStakeholders.length > 0 && (
@@ -633,7 +633,7 @@ export const ProjectForm = ({ isOpen, onClose, initial = null, isPage = false, h
                       clientDesignation: val
                     }));
                   }}
-                  placeholder="e.g. VP of Product"
+                  placeholder=""
                 />
               </div>
             </div>
@@ -649,7 +649,7 @@ export const ProjectForm = ({ isOpen, onClose, initial = null, isPage = false, h
                   className="input-field text-sm"
                   value={form.contactNumber || ''}
                   onChange={set('contactNumber')}
-                  placeholder="e.g. +1 (555) 019-2834"
+                  placeholder=""
                 />
               </div>
               <div>
@@ -661,66 +661,32 @@ export const ProjectForm = ({ isOpen, onClose, initial = null, isPage = false, h
                   className="input-field text-sm"
                   value={form.contactEmail || ''}
                   onChange={set('contactEmail')}
-                  placeholder="e.g. alex.rivera@acme.com"
+                  placeholder=""
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-gray-700">Status</label>
-                <select
-                  className="input-field text-sm bg-white"
-                  value={form.status}
-                  onChange={(e) => {
-                    const newStatus = e.target.value;
-                    let nextProg = form.progress;
-                    if (newStatus === 'Not started') {
-                      nextProg = 0;
-                    } else if (newStatus === 'Done') {
-                      nextProg = 100;
-                    } else if (newStatus === 'In progress') {
-                      if (form.progress === 0) nextProg = 25;
-                      else if (form.progress === 100) nextProg = 50;
-                    }
-                    setForm(prev => ({ ...prev, status: newStatus, progress: nextProg }));
-                  }}
-                >
-                  {STATUSES.map(s => <option key={s} value={s}>{s === 'Done' ? 'Completed' : s}</option>)}
-                </select>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-semibold text-gray-700">
-                    Progress
-                    {hasTasks && (
-                      <span className="ml-1 text-[11px] font-normal text-gray-400">
-                        ({completedTasks}/{totalTasks} tasks)
-                      </span>
-                    )}
-                  </label>
-                  <span className="text-xs font-bold text-emerald-600 tabular-nums">
-                    {form.progress}%
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 h-[38px] px-3 bg-white border border-gray-200 rounded-lg shadow-xs hover:border-gray-300 transition">
-                  <input
-                    type="range"
-                    min="0"
-                    max="100"
-                    value={form.progress}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      let nextStatus = 'In progress';
-                      if (val === 0) nextStatus = 'Not started';
-                      else if (val === 100) nextStatus = 'Done';
-                      setForm(prev => ({ ...prev, progress: val, status: nextStatus }));
-                    }}
-                    className="w-full accent-emerald-500 cursor-pointer"
-                  />
-                </div>
-              </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-gray-700">Status</label>
+              <select
+                className="input-field text-sm bg-white"
+                value={form.status}
+                onChange={(e) => {
+                  const newStatus = e.target.value;
+                  let nextProg = form.progress;
+                  if (newStatus === 'Not started') {
+                    nextProg = 0;
+                  } else if (newStatus === 'Done') {
+                    nextProg = 100;
+                  } else if (newStatus === 'In progress') {
+                    if (form.progress === 0) nextProg = 25;
+                    else if (form.progress === 100) nextProg = 50;
+                  }
+                  setForm(prev => ({ ...prev, status: newStatus, progress: nextProg }));
+                }}
+              >
+                {STATUSES.map(s => <option key={s} value={s}>{s === 'Done' ? 'Completed' : s}</option>)}
+              </select>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -1012,102 +978,15 @@ export const ProjectForm = ({ isOpen, onClose, initial = null, isPage = false, h
             </div>
           </div>
         </div>
-
-        {/* Dedicated Tasks & Deadlines Section */}
-        {!hideTasksSection && (
-          <div className="border-t border-gray-200 pt-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shadow-2xs">
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-                    </svg>
-                  </div>
-                  <h4 className="text-sm font-bold text-gray-900">Project Tasks & Deadlines</h4>
-                  {hasTasks && (
-                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-100">
-                      {completedTasks}/{totalTasks} Completed ({autoProgress}%)
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-gray-500 mt-1">
-                  Tasks marked as <span className="font-semibold text-emerald-600">Completed</span> automatically calculate this project's progress percentage. You can add, edit, or assign multiple employees on the dedicated tasks list below.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 flex-wrap">
-                {hasTasks && (
-                  <div className="flex items-center gap-1.5 bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-200 text-emerald-800 text-xs font-semibold shrink-0">
-                    <svg className="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <span>{autoProgress}% Progress</span>
-                  </div>
-                )}
-                {initial?.id && (
-                  <button
-                    type="button"
-                    onClick={handleGoToTasksPage}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-xs font-bold text-blue-700 shadow-2xs transition cursor-pointer"
-                    title="Open dedicated full-screen tasks page"
-                  >
-                    <span className="material-symbols-outlined text-[15px]">open_in_new</span>
-                    <span>Full-Screen View →</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Direct Tasks List for this Project */}
-            {initial?.id ? (
-              <div className="pt-2">
-                <TasksTab
-                  tasks={allContextTasks}
-                  projects={allContextProjects.length > 0 ? allContextProjects : (initial ? [initial] : [])}
-                  defaultProjectId={String(initial.id)}
-                  lockToProject={true}
-                  hideProjectFilter={true}
-                  hideProjectDetailsHeader={true}
-                  disableUrlSync={true}
-                  asCard={false}
-                  heading={null}
-                />
-              </div>
-            ) : (
-              /* Dedicated Tasks Page Action Card for New Projects */
-              <div className="p-5 rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50/70 via-indigo-50/30 to-purple-50/30 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="space-y-1.5 min-w-0">
-                  <span className="text-sm font-bold text-gray-900">Add Tasks to this Project</span>
-                  <p className="text-xs text-gray-600 max-w-xl leading-relaxed">
-                    Save this project first to start adding and managing tasks, deadlines, team assignments, subtasks, and Excel imports directly here.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleGoToTasksPage}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs text-white bg-blue-600 hover:bg-blue-700 active:scale-98 shadow-sm hover:shadow transition shrink-0 cursor-pointer"
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                  </svg>
-                  <span>Save & Add Tasks →</span>
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        
     </div>
   );
 
   if (isPage) {
     return (
-      <div className="w-full min-h-screen bg-[#FBFBFC] px-4 sm:px-8 py-6 pb-28 space-y-6 animate-fade-in">
+      <div className="w-full min-h-screen bg-[#FBFBFC] px-3 sm:px-4 pt-4 flex flex-col justify-between gap-4 animate-fade-in">
+        <div className="space-y-3">
         {/* Top Breadcrumb & Navigation */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-200/80">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2.5 border-b border-gray-200/80">
           <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-500 flex-wrap">
             <button
               type="button"
@@ -1158,7 +1037,7 @@ export const ProjectForm = ({ isOpen, onClose, initial = null, isPage = false, h
         </div>
 
         {/* Project Header Banner & Subpage Navigation Tabs */}
-        <div className="bg-white border border-gray-200/90 rounded-2xl p-5 shadow-xs">
+        <div className="bg-white border border-gray-200/90 rounded-2xl px-5 py-3.5 shadow-xs">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1.5 min-w-0">
               <div className="flex items-center gap-2.5 flex-wrap">
@@ -1219,19 +1098,10 @@ export const ProjectForm = ({ isOpen, onClose, initial = null, isPage = false, h
             {formFields}
           </form>
         </div>
+        </div>
 
-        {/* Sticky Bottom Action Bar */}
-        <div className="fixed bottom-0 left-0 right-0 lg:left-64 z-30 bg-white/95 backdrop-blur-md border-t border-gray-200 px-6 py-3.5 shadow-lg flex items-center justify-between">
-          <div className="text-xs text-gray-500">
-            {hasTasks ? (
-              <span>
-                Progress: <strong className="text-emerald-600">{autoProgress}%</strong> ({completedTasks}/{totalTasks} tasks completed)
-              </span>
-            ) : (
-              <span>Progress: <strong className="text-gray-700">{form.progress}%</strong></span>
-            )}
-          </div>
-
+        {/* Sticky Bottom Action Bar (edge-to-edge across the content area) */}
+        <div className="sticky bottom-0 -mx-3 sm:-mx-4 z-30 bg-white/95 backdrop-blur-md border-t border-gray-200 px-6 py-3.5 shadow-lg flex items-center justify-end">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -1281,17 +1151,7 @@ export const ProjectForm = ({ isOpen, onClose, initial = null, isPage = false, h
         </div>
 
         {/* Pinned Bottom Footer Actions (Always Visible) */}
-        <div className="px-6 py-3.5 border-t border-gray-200 bg-white/95 backdrop-blur-md flex items-center justify-between shrink-0 shadow-[0_-4px_12px_rgba(0,0,0,0.04)] z-20">
-          <div className="text-xs text-gray-500">
-            {hasTasks ? (
-              <span>
-                Progress: <strong className="text-emerald-600">{autoProgress}%</strong> ({completedTasks}/{totalTasks} tasks completed)
-              </span>
-            ) : (
-              <span>No tasks linked (using manual progress)</span>
-            )}
-          </div>
-
+        <div className="px-6 py-3.5 border-t border-gray-200 bg-white/95 backdrop-blur-md flex items-center justify-end shrink-0 shadow-[0_-4px_12px_rgba(0,0,0,0.04)] z-20">
           <div className="flex items-center gap-2">
             <button type="button" className="btn-ghost text-xs px-4 py-2" onClick={onClose}>
               Cancel

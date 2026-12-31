@@ -80,7 +80,7 @@ export default function EditSupplierInvoiceModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 overflow-y-auto animate-fade-in text-left">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full my-8 border border-gray-100 overflow-hidden animate-slide-up">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full my-8 border border-gray-100 overflow-hidden animate-slide-up">
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-slate-50">
           <div>
             <h2 className="text-base font-bold text-gray-900 font-display">Edit Supplier Bill</h2>

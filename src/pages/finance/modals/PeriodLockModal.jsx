@@ -116,7 +116,7 @@ export const PeriodLockModal = ({
                   type="text"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  placeholder="e.g., Monthly books closed & audited"
+                  placeholder=""
                   className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 bg-white"
                 />
               </div>

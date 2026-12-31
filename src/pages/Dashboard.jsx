@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
+import { loadFinanceData, fetchFinanceData, subscribeFinanceData } from '../services/financeApi';
 import ProjectsTable from '../components/projects/ProjectsTable';
 import MeetingCalendar from '../components/meetings/MeetingCalendar';
 import MeetingList from '../components/meetings/MeetingList';
@@ -60,6 +61,12 @@ export const Dashboard = () => {
 
   const [exportType, setExportType] = useState(null);
   const [quickFilter, setQuickFilter] = useState('all');
+  const [financeData, setFinanceData] = useState(() => loadFinanceData());
+
+  useEffect(() => {
+    fetchFinanceData().then(setFinanceData).catch(() => {});
+    return subscribeFinanceData((updated) => setFinanceData(updated));
+  }, []);
 
   // Admin's / Project Manager's own employee record & custom properties
   const currentEmp = getEmployee(user?.id) || user;
@@ -146,7 +153,51 @@ export const Dashboard = () => {
   // Workspace Stats (scoped to user's authorized projects & tasks)
   const completedProjectsCount = baseProjects.filter(p => p.status === 'Done').length;
   const inProgressProjectsCount = baseProjects.filter(p => p.status === 'In progress').length;
-  const notStartedProjectsCount = baseProjects.filter(p => p.status === 'Not started').length;
+  const projectCompletionRate = baseProjects.length > 0
+    ? Math.round((completedProjectsCount / baseProjects.length) * 100)
+    : 0;
+
+  const delayedProjectsCount = useMemo(() => {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    return baseProjects.filter((p) => {
+      if (String(p.status || '').toLowerCase() === 'done') return false;
+      if (p.endDate) {
+        const endD = new Date(p.endDate);
+        if (!Number.isNaN(endD.getTime())) {
+          endD.setHours(0, 0, 0, 0);
+          if (endD < todayStart) return true;
+        }
+      }
+      return baseTasks.some((t) => {
+        if (String(t.projectId) !== String(p.id)) return false;
+        if (String(t.status || '').toLowerCase() === 'done') return false;
+        if (!t.dueDate) return false;
+        const dueD = new Date(t.dueDate);
+        if (Number.isNaN(dueD.getTime())) return false;
+        dueD.setHours(0, 0, 0, 0);
+        return dueD < todayStart;
+      });
+    }).length;
+  }, [baseProjects, baseTasks]);
+
+  const activeProjectValueUsd = useMemo(() => {
+    const activeProjectNames = new Set(
+      baseProjects
+        .filter((p) => String(p.status || '').toLowerCase() !== 'done')
+        .map((p) => String(p.name || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
+    const clientPos = (financeData?.clientPos || []).filter(
+      (po) => po.status !== 'Void' && !po.isVoid && String(po.status || '').toLowerCase() !== 'closed'
+    );
+    const matchedPos = clientPos.filter((po) => {
+      const poProj = String(po.projectName || po.project || '').trim().toLowerCase();
+      return !poProj || activeProjectNames.size === 0 || activeProjectNames.has(poProj);
+    });
+    const source = matchedPos.length > 0 ? matchedPos : clientPos;
+    return source.reduce((sum, po) => sum + (Number(po.totalValueUsd) || 0), 0);
+  }, [baseProjects, financeData]);
 
   const completedTasksCount = baseTasks.filter(t => t.status === 'Done').length;
   const inProgressTasksCount = baseTasks.filter(t => t.status === 'In progress').length;
@@ -330,226 +381,66 @@ export const Dashboard = () => {
       {/* ========================================================================= */}
       {activeTab === 'planner' && (
         <div className="space-y-6 animate-fade-in">
-          {/* Subheader Banner */}
-          <div className="w-full bg-[#F8F9FA] border border-gray-200/70 rounded-xl px-4 py-3 flex items-center justify-between text-sm text-[#4B5563] shadow-xs">
-            <div className="flex items-center gap-2.5">
-              <span className="text-base" role="img" aria-label="briefcase">💼</span>
-              <span className="font-normal text-gray-700">
-                {isProjectManager ? 'Project Manager workspace • Viewing only projects and tasks created by you' : 'Company-wide project planner & tracking overview'}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 text-xs font-semibold text-gray-500">
-              <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>Workspace Live</span>
-            </div>
-          </div>
-
-          {/* Dynamic Live KPI Stat Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 w-full">
-            {/* Card 1: Projects Status Pie Chart */}
-            <div className="bg-white p-5 sm:p-6 rounded-2xl border border-gray-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between min-h-[190px]">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Projects</span>
-                <span className="text-xs font-bold bg-sky-50 text-sky-600 px-2.5 py-1 rounded-full">{inProgressProjectsCount} active</span>
-              </div>
-
-              <div className="mt-3 flex items-center justify-between gap-3">
-                <div className="w-[50%] flex justify-center items-center py-1">
-                  <StatusPieChart
-                    notStarted={notStartedProjectsCount}
-                    inProgress={inProgressProjectsCount}
-                    done={completedProjectsCount}
-                    size={110}
-                    strokeWidth={9.5}
-                  />
-                </div>
-                <div className="w-[50%] min-w-0 space-y-2 pl-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-2 truncate text-gray-600">
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
-                      <span className="text-xs truncate font-medium">Completed</span>
-                    </span>
-                    <span className="font-bold text-gray-900 text-sm">{completedProjectsCount}</span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-2 truncate text-gray-600">
-                      <span className="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></span>
-                      <span className="text-xs truncate font-medium">In progress</span>
-                    </span>
-                    <span className="font-bold text-gray-900 text-sm">{inProgressProjectsCount}</span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-2 truncate text-gray-600">
-                      <span className="w-2.5 h-2.5 rounded-full bg-slate-300 shrink-0"></span>
-                      <span className="text-xs truncate font-medium">Not started</span>
-                    </span>
-                    <span className="font-bold text-gray-900 text-sm">{notStartedProjectsCount}</span>
-                  </div>
+          {/* 5 Portfolio KPI Cards (Single Row) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 w-full">
+            {/* 1. Total Projects */}
+            <div className="bg-white rounded-2xl border border-gray-200/80 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-2">
+              <span className="material-symbols-outlined text-[20px] text-slate-500">folder_open</span>
+              <div>
+                <div className="text-xs font-semibold text-gray-500">Total Projects</div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight mt-1 tabular-nums">
+                  {baseProjects.length}
                 </div>
               </div>
+              <div className="text-xs text-gray-500">Overall portfolio</div>
             </div>
 
-            {/* Card 2: Tasks Status Pie Chart */}
-            <div className="bg-white p-5 sm:p-6 rounded-2xl border border-gray-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between min-h-[190px]">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Tasks</span>
-                <span className="text-xs font-bold bg-emerald-50 text-emerald-600 px-2.5 py-1 rounded-full">{taskCompletionRate}% completed</span>
-              </div>
-
-              <div className="mt-3 flex items-center justify-between gap-3">
-                <div className="w-[50%] flex justify-center items-center py-1">
-                  <StatusPieChart
-                    notStarted={notStartedTasksCount}
-                    inProgress={inProgressTasksCount}
-                    done={completedTasksCount}
-                    size={110}
-                    strokeWidth={9.5}
-                  />
-                </div>
-                <div className="w-[50%] min-w-0 space-y-2 pl-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-2 truncate text-gray-600">
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
-                      <span className="text-xs truncate font-medium">Completed</span>
-                    </span>
-                    <span className="font-bold text-gray-900 text-sm">{completedTasksCount}</span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-2 truncate text-gray-600">
-                      <span className="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></span>
-                      <span className="text-xs truncate font-medium">In progress</span>
-                    </span>
-                    <span className="font-bold text-gray-900 text-sm">{inProgressTasksCount}</span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-2 truncate text-gray-600">
-                      <span className="w-2.5 h-2.5 rounded-full bg-slate-300 shrink-0"></span>
-                      <span className="text-xs truncate font-medium">Not started</span>
-                    </span>
-                    <span className="font-bold text-gray-900 text-sm">{notStartedTasksCount}</span>
-                  </div>
+            {/* 2. Active Projects */}
+            <div className="bg-white rounded-2xl border border-gray-200/80 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-2">
+              <span className="material-symbols-outlined text-[20px] text-blue-600">monitoring</span>
+              <div>
+                <div className="text-xs font-semibold text-gray-500">Active Projects</div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-blue-600 tracking-tight mt-1 tabular-nums">
+                  {inProgressProjectsCount}
                 </div>
               </div>
+              <div className="text-xs text-gray-500">Currently in progress</div>
             </div>
 
-            {/* Card 3: Upcoming Meeting */}
-            <div className="bg-white p-5 sm:p-6 rounded-2xl border border-gray-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between min-h-[190px]">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Next Sync</span>
-                <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-                  isMeetingToday
-                    ? 'bg-indigo-50 text-indigo-600'
-                    : nextMeeting
-                    ? 'bg-slate-100 text-slate-700'
-                    : 'bg-gray-100 text-gray-500'
-                }`}>
-                  {isMeetingToday
-                    ? (todayMeetings.length > 1 ? `${todayMeetings.length} Today` : 'Today')
-                    : nextMeeting
-                    ? new Date(nextMeeting.dateTime).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-                    : 'All clear'}
-                </span>
-              </div>
-
-              <div className="my-2.5 max-h-[96px] overflow-y-auto pr-1.5 space-y-2.5 divide-y divide-gray-100/90 custom-scrollbar">
-                {todayMeetings.length > 0 ? (
-                  todayMeetings.map((m, idx) => {
-                    const meetingUrl = m.url ? (m.url.startsWith('http://') || m.url.startsWith('https://') ? m.url : `https://${m.url}`) : null;
-                    return (
-                      <div key={m.id || idx} className={idx > 0 ? 'pt-2' : ''}>
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="truncate font-bold text-sm text-gray-900 flex-1" title={m.name}>
-                            {m.name}
-                          </span>
-                          {meetingUrl && (
-                            <a
-                              href={meetingUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-indigo-500 hover:text-indigo-800 p-0.5 rounded-md hover:bg-indigo-50 transition shrink-0"
-                              title="Open meeting link in new tab"
-                            >
-                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                              </svg>
-                            </a>
-                          )}
-                        </div>
-                        <div className="mt-0.5 text-xs text-gray-500 font-medium truncate flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
-                          <span>{new Date(m.dateTime).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
-                        </div>
-                      </div>
-                    );
-                  })
-                ) : nextMeeting ? (
-                  <div>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="truncate font-bold text-sm text-gray-900 flex-1" title={nextMeeting.name}>
-                        {nextMeeting.name}
-                      </span>
-                      {nextMeeting.url && (
-                        <a
-                          href={nextMeeting.url.startsWith('http://') || nextMeeting.url.startsWith('https://') ? nextMeeting.url : `https://${nextMeeting.url}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-indigo-500 hover:text-indigo-800 p-0.5 rounded-md hover:bg-indigo-50 transition shrink-0"
-                          title="Open meeting link in new tab"
-                        >
-                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                          </svg>
-                        </a>
-                      )}
-                    </div>
-                    <div className="mt-0.5 text-xs text-gray-500 font-medium truncate flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span>
-                      <span>
-                        {new Date(nextMeeting.dateTime).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} ({new Date(nextMeeting.dateTime).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="py-2 text-xs text-gray-500 font-medium">
-                    No meetings scheduled today. All clear!
-                  </div>
-                )}
-              </div>
-
-              <button
-                onClick={() => {
-                  const el = document.getElementById('meetings-calendar-section');
-                  if (el) {
-                    const yOffset = -80;
-                    const y = el.getBoundingClientRect().top + window.pageYOffset + yOffset;
-                    window.scrollTo({ top: y, behavior: 'smooth' });
-                  }
-                }}
-                className="text-[11px] text-indigo-600 font-semibold hover:underline text-left pt-1"
-              >
-                {todayMeetings.length > 0 || nextMeeting ? 'View in calendar →' : 'View calendar →'}
-              </button>
-            </div>
-
-            {/* Card 4: Team Members */}
-            <div className="bg-white p-5 sm:p-6 rounded-2xl border border-gray-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between min-h-[190px]">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Team Capacity</span>
-                <span className="text-xs font-bold bg-purple-50 text-purple-600 px-2.5 py-1 rounded-full">{allEmployees.length} online</span>
-              </div>
-              <div className="my-auto py-2">
-                <div className="flex items-center -space-x-2 overflow-hidden">
-                  {allEmployees.slice(0, 5).map(e => (
-                    <img
-                      key={e.id}
-                      src={e.avatar}
-                      alt={e.fullName}
-                      className="inline-block h-9 w-9 rounded-full ring-2 ring-white object-cover shadow-2xs"
-                    />
-                  ))}
+            {/* 3. Completed Projects */}
+            <div className="bg-white rounded-2xl border border-gray-200/80 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-2">
+              <span className="material-symbols-outlined text-[20px] text-emerald-600">check_circle</span>
+              <div>
+                <div className="text-xs font-semibold text-gray-500">Completed Projects</div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 tracking-tight mt-1 tabular-nums">
+                  {completedProjectsCount}
                 </div>
               </div>
-              <div className="text-xs text-gray-500 font-medium">100% capacity available</div>
+              <div className="text-xs text-gray-500">{projectCompletionRate}% completion rate</div>
+            </div>
+
+            {/* 4. Delayed / At Risk */}
+            <div className="bg-white rounded-2xl border border-gray-200/80 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-2">
+              <span className="material-symbols-outlined text-[20px] text-rose-600">warning</span>
+              <div>
+                <div className="text-xs font-semibold text-gray-500">Delayed / At Risk</div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-rose-600 tracking-tight mt-1 tabular-nums">
+                  {delayedProjectsCount}
+                </div>
+              </div>
+              <div className="text-xs text-gray-500">Requires attention</div>
+            </div>
+
+            {/* 5. Active Project Value */}
+            <div className="bg-white rounded-2xl border border-gray-200/80 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-2">
+              <span className="material-symbols-outlined text-[20px] text-slate-500">account_balance_wallet</span>
+              <div>
+                <div className="text-xs font-semibold text-gray-500">Active Project Value</div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight mt-1 tabular-nums truncate">
+                  ${Math.round(activeProjectValueUsd).toLocaleString('en-US')}
+                </div>
+              </div>
+              <div className="text-xs text-gray-500">Total confirmed contract value of active projects</div>
             </div>
           </div>
 

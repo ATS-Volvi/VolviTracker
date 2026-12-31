@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useContext } from 'react';
 import { loadFinanceData } from '../financeData';
-import { convertToUsd, getExchangeRate, DEFAULT_EXCHANGE_RATES } from '../financeCalcs';
+import { convertToUsd, getExchangeRate, DEFAULT_EXCHANGE_RATES, isDateInLockedPeriod } from '../financeCalcs';
 import { DataContext } from '../../../context/DataContext';
 import { SearchableCombobox } from '../../../components/common/SearchableCombobox';
 
@@ -44,7 +44,10 @@ const RegisterClientPOModal = ({
   clients = [],
   projects = [],
   exchangeRates = {},
-  existingPos = []
+  existingPos = [],
+  editingPo = null,
+  lockedPeriods = [],
+  isSubmitting = false
 }) => {
   const fileInputRef = useRef(null);
   const locationDropdownRef = useRef(null);
@@ -142,6 +145,7 @@ const RegisterClientPOModal = ({
   const [notes, setNotes] = useState('');
   const [milestones, setMilestones] = useState([]);
   const [attachedFiles, setAttachedFiles] = useState([]);
+  const [submitError, setSubmitError] = useState('');
 
   // Close dropdowns when clicking outside
   useEffect(() => {
@@ -254,26 +258,60 @@ const RegisterClientPOModal = ({
     );
   }, [location, availableLocations]);
 
-  // Initialize and reset on modal open: input boxes empty by default
+  // Initialize and reset on modal open (or hydrate when editing an existing PO)
   useEffect(() => {
-    if (isOpen) {
-      setPoNumber('');
-      setClientName('');
-      setPoDate(getLocalDateString());
-      setPoValue('');
-      setCurrency('USD');
-      setStatus('Open');
-      setLocation('');
-      setImportExport('Export');
-      setExpectedCompletion(getOneMonthLaterString());
-      setLinkedProject('No project');
-      setNotes('');
-      setMilestones([]);
-      setAttachedFiles([]);
-      setClientDropdownOpen(false);
-      setLocationOpen(false);
+    if (!isOpen) return;
+    setSubmitError('');
+    setClientDropdownOpen(false);
+    setLocationOpen(false);
+    setProjectDropdownOpen(false);
+
+    if (editingPo) {
+      const totalVal = Number(editingPo.totalValueNative || 0);
+      setPoNumber(editingPo.poNumber || '');
+      setClientName(editingPo.clientName || '');
+      setPoDate(editingPo.issueDate || getLocalDateString());
+      setPoValue(totalVal > 0 ? String(totalVal) : '');
+      setCurrency(editingPo.currency || 'USD');
+      setStatus(editingPo.status || 'Open');
+      setLocation(editingPo.location || editingPo.country || '');
+      setImportExport(editingPo.importExport || 'Export');
+      setExpectedCompletion(editingPo.expectedCompletion || getOneMonthLaterString());
+      setLinkedProject(editingPo.projectName || editingPo.linkedProject || 'No project');
+      setNotes(editingPo.notes || editingPo.scope || '');
+      const hydratedMilestones = Array.isArray(editingPo.milestones)
+        ? editingPo.milestones.map((m, idx) => {
+            const amt = Number(m.amount || 0);
+            const pct = totalVal > 0 ? Math.round((amt / totalVal) * 100) : 0;
+            return {
+              id: m.id || `ms-edit-${idx}-${Date.now()}`,
+              name: m.name || `Milestone ${idx + 1}`,
+              type: '%',
+              percent: String(pct),
+              amount: amt > 0 ? String(amt) : '',
+              status: m.status || 'Unbilled'
+            };
+          })
+        : [];
+      setMilestones(hydratedMilestones);
+      setAttachedFiles(Array.isArray(editingPo.attachedDocuments) ? editingPo.attachedDocuments : []);
+      return;
     }
-  }, [isOpen]);
+
+    setPoNumber('');
+    setClientName('');
+    setPoDate(getLocalDateString());
+    setPoValue('');
+    setCurrency('USD');
+    setStatus('Open');
+    setLocation('');
+    setImportExport('Export');
+    setExpectedCompletion(getOneMonthLaterString());
+    setLinkedProject('No project');
+    setNotes('');
+    setMilestones([]);
+    setAttachedFiles([]);
+  }, [isOpen, editingPo]);
 
   if (!isOpen) return null;
 
@@ -351,6 +389,16 @@ const RegisterClientPOModal = ({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    setSubmitError('');
+
+    if (poDate && lockedPeriods.length > 0 && isDateInLockedPeriod(poDate, lockedPeriods)) {
+      setSubmitError(`The date ${poDate} falls in a locked accounting period (${poDate.slice(0, 7)}). Modifications are prohibited.`);
+      return;
+    }
+    if (editingPo?.issueDate && lockedPeriods.length > 0 && isDateInLockedPeriod(editingPo.issueDate, lockedPeriods)) {
+      setSubmitError(`The existing PO date ${editingPo.issueDate} belongs to a locked period (${editingPo.issueDate.slice(0, 7)}).`);
+      return;
+    }
 
     const selectedProj = projectsList.find(p => p.id === linkedProject || p.name === linkedProject || p.projectName === linkedProject);
     const projectName = selectedProj ? (selectedProj.projectName || selectedProj.name) : (linkedProject !== 'No project' ? linkedProject : '');
@@ -362,7 +410,7 @@ const RegisterClientPOModal = ({
       ? milestones.map((m, idx) => ({
           name: m.name || `Milestone ${idx + 1}`,
           amount: parseFloat(m.amount) || (numPoValue / milestones.length),
-          status: 'Unbilled'
+          status: m.status || 'Unbilled'
         }))
       : [
           {
@@ -385,9 +433,15 @@ const RegisterClientPOModal = ({
                     currency === 'EUR' ? 'Europe' :
                     currency === 'GBP' ? 'UK' : 'USA';
 
+    const existingInvoiced = editingPo ? Number(editingPo.invoicedNative || 0) : 0;
+    const remainingNative = Math.max(0, numPoValue - existingInvoiced);
+    const drawdownPercent = numPoValue > 0 ? Math.min(100, Math.round((existingInvoiced / numPoValue) * 100)) : 0;
+    const remainingPercent = Math.max(0, 100 - drawdownPercent);
+
     onSave({
-      id: `CPO-${Date.now()}`,
-      poNumber: poNumber.trim() || `VOL-CPO-${Date.now()}`,
+      ...(editingPo || {}),
+      id: editingPo?.id || `CPO-${Date.now()}`,
+      poNumber: poNumber.trim() || editingPo?.poNumber || `VOL-CPO-${Date.now()}`,
       issueDate: poDate,
       clientName: clientName.trim() || 'Client Account',
       flag,
@@ -402,36 +456,48 @@ const RegisterClientPOModal = ({
       currency,
       exchangeRate: rate,
       totalValueUsd: Math.round(totalValUsd * 100) / 100,
-      invoicedNative: 0,
-      drawdownPercent: 0,
-      remainingNative: numPoValue,
-      remainingPercent: 100,
-      terms: notes.trim() || 'Net 30',
+      invoicedNative: existingInvoiced,
+      drawdownPercent,
+      remainingNative,
+      remainingPercent,
+      terms: editingPo?.terms || notes.trim() || 'Net 30',
       status: status || 'Open',
       notes: notes.trim(),
-      attachedDocuments: attachedFiles.map(f => ({
-        id: `DOC-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-        name: f.name,
-        size: f.size ? `${Math.round(f.size / 1024)} KB` : '1.2 MB',
-        type: f.type || 'application/pdf',
-        uploadDate: poDate
-      })),
+      attachedDocuments: attachedFiles.map(f => (
+        f.id ? f : {
+          id: `DOC-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+          name: f.name,
+          size: f.size ? `${Math.round(f.size / 1024)} KB` : '1.2 MB',
+          type: f.type || 'application/pdf',
+          uploadDate: poDate
+        }
+      )),
       milestones: finalizedMilestones
     });
 
-    onClose();
+    if (!editingPo) {
+      onClose();
+    }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-fade-in text-left">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden border border-gray-100 animate-slide-up">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-gray-100 animate-slide-up">
         {/* Header - Matches standard compact modal styling */}
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/80 shrink-0">
           <div className="flex items-center gap-2.5">
-            <span className="material-symbols-outlined text-blue-600 text-[22px]">post_add</span>
+            <span className="material-symbols-outlined text-blue-600 text-[22px]">
+              {editingPo ? 'edit_document' : 'post_add'}
+            </span>
             <div>
-              <h3 className="text-base font-bold text-gray-900 font-display">New Client PO</h3>
-              <p className="text-xs text-gray-500">Invoices can be mapped to this order from the invoice form.</p>
+              <h3 className="text-base font-bold text-gray-900 font-display">
+                {editingPo ? 'Edit Client PO' : 'New Client PO'}
+              </h3>
+              <p className="text-xs text-gray-500">
+                {editingPo
+                  ? `${editingPo.poNumber || editingPo.id} — Update order details, linked project, or payment milestones.`
+                  : 'Invoices can be mapped to this order from the invoice form.'}
+              </p>
             </div>
           </div>
           <button
@@ -476,7 +542,7 @@ const RegisterClientPOModal = ({
                 required
                 value={poNumber}
                 onChange={(e) => setPoNumber(e.target.value)}
-                placeholder="e.g. VOL-CPO-2026001"
+                placeholder=""
                 className="w-full h-10 px-3 bg-white border border-gray-200 rounded-xl text-xs text-gray-900 placeholder:text-gray-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition shadow-2xs font-mono font-medium"
               />
             </div>
@@ -973,6 +1039,12 @@ const RegisterClientPOModal = ({
               </div>
             )}
           </div>
+          {submitError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium flex items-center gap-2">
+              <span className="material-symbols-outlined text-[16px] text-rose-500 shrink-0">error</span>
+              <span>{submitError}</span>
+            </div>
+          )}
         </form>
 
         {/* Footer Actions */}
@@ -980,17 +1052,19 @@ const RegisterClientPOModal = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 border border-gray-200 text-gray-600 rounded-xl text-xs font-semibold hover:bg-gray-100 transition cursor-pointer"
+            disabled={isSubmitting}
+            className="px-4 py-2 border border-gray-200 text-gray-600 rounded-xl text-xs font-semibold hover:bg-gray-100 transition cursor-pointer disabled:opacity-50"
           >
             Cancel
           </button>
           <button
             type="submit"
             onClick={handleSubmit}
-            className="px-5 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-xs transition flex items-center gap-1.5 active:scale-95 cursor-pointer"
+            disabled={isSubmitting}
+            className="px-5 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-xs transition flex items-center gap-1.5 active:scale-95 cursor-pointer disabled:opacity-50"
           >
             <span className="material-symbols-outlined text-[16px]">check</span>
-            <span>Save Purchase Order</span>
+            <span>{isSubmitting ? 'Saving...' : (editingPo ? 'Save Changes' : 'Save Purchase Order')}</span>
           </button>
         </div>
       </div>

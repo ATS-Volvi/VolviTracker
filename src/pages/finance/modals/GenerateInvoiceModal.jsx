@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useContext } from 'react';
 import { loadFinanceData } from '../financeData';
-import { convertToUsd, getExchangeRate, DEFAULT_EXCHANGE_RATES } from '../financeCalcs';
+import { convertToUsd, getExchangeRate, DEFAULT_EXCHANGE_RATES, isDateInLockedPeriod } from '../financeCalcs';
 import { extractInvoiceFromFile } from '../invoiceExtractor';
 import { DataContext } from '../../../context/DataContext';
 import { SearchableCombobox } from '../../../components/common/SearchableCombobox';
@@ -49,7 +49,10 @@ const GenerateInvoiceModal = ({
   projects = [],
   clients = [],
   exchangeRates = {},
-  existingInvoices = []
+  existingInvoices = [],
+  editingInvoice = null,
+  lockedPeriods = [],
+  isSubmitting = false
 }) => {
   const fileInputRef = useRef(null);
   const locationDropdownRef = useRef(null);
@@ -154,6 +157,7 @@ const GenerateInvoiceModal = ({
   const [attachedFiles, setAttachedFiles] = useState([]);
   const [isExtracting, setIsExtracting] = useState(false);
   const [extractionBanner, setExtractionBanner] = useState(null);
+  const [submitError, setSubmitError] = useState('');
 
   // Close dropdowns when clicking outside
   useEffect(() => {
@@ -233,23 +237,86 @@ const GenerateInvoiceModal = ({
     return Array.from(map.values());
   }, [clientsList, projectsList, clientPosList]);
 
-  // Generate default invoice number on modal open
+  // Hydrate existing invoice on edit, or generate default invoice number on create
   useEffect(() => {
-    if (isOpen) {
-      setSelectedProjects([]);
-      setSelectedClientPoIds([]);
+    if (!isOpen) return;
+    setSubmitError('');
+
+    if (editingInvoice) {
+      const issue = editingInvoice.issueDate || editingInvoice.invoicingDate || getLocalDateString();
+      const due = editingInvoice.dueDate || '';
+      let termDays = Number(editingInvoice.paymentTermDays);
+      if (!termDays && issue && due) {
+        const diff = Math.round((new Date(due) - new Date(issue)) / (1000 * 60 * 60 * 24));
+        termDays = diff > 0 ? diff : 30;
+      }
+      if (!termDays || Number.isNaN(termDays)) termDays = 30;
+
+      const amt = Number(editingInvoice.amountNative ?? editingInvoice.amountUsd ?? 0);
+      const invVal = Number(editingInvoice.invoiceValue ?? amt);
+      const invValTax = Number(editingInvoice.invoiceValueTax ?? amt);
+      const recAmt = Number(editingInvoice.amountReceivedSoFar ?? editingInvoice.receivedUsd ?? 0);
+
+      // Resolve linked POs
+      const linkedPoTokens = String(editingInvoice.linkedPo || editingInvoice.linkedPoNumber || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const matchedPoIds = linkedPoTokens.map((tok) => {
+        const found = clientPosList.find((p) => p.poNumber === tok || p.id === tok);
+        return found ? (found.id || found.poNumber) : tok;
+      });
+      const firstMatchedPo = clientPosList.find((p) => matchedPoIds.includes(p.id) || matchedPoIds.includes(p.poNumber));
+
+      // Resolve linked projects
+      const rawProj =
+        editingInvoice.projectName ||
+        editingInvoice.linkedProject ||
+        firstMatchedPo?.projectName ||
+        firstMatchedPo?.linkedProject ||
+        '';
+      const projTokens = String(rawProj)
+        .split(',')
+        .map((s) => s.trim())
+        .filter((s) => s && s !== 'No project');
+
+      setSelectedProjects(projTokens);
+      setSelectedClientPoIds(matchedPoIds);
       setSelectedPaymentMilestone('');
-      const year = new Date().getFullYear();
-      const count = (invoicesList.length || 0) + 1;
-      const typeCode = importExport === 'Export' ? 'EXP' : 'DOM';
-      const autoNum = `VOL-${typeCode}-INV-${year}${String(count).padStart(3, '0')}`;
-      setInvoiceNumber(autoNum);
-      const today = getLocalDateString();
-      setInvoicingDate(today);
-      setMonth(getMonthString(today));
-      setPaidDate(today);
+      setClientName(editingInvoice.clientName || '');
+      setInvoiceNumber(editingInvoice.invoiceNumber || '');
+      setInvoiceValue(invVal);
+      setInvoiceValueTax(invValTax);
+      setInvoicingDate(issue);
+      setMonth(editingInvoice.month || getMonthString(issue));
+      setClientLocation(editingInvoice.clientLocation || editingInvoice.country || '');
+      setImportExport(editingInvoice.importExport || 'Export');
+      setCurrency(editingInvoice.currency || 'USD');
+      setPaymentTermDays(termDays);
+      setAmountReceivedSoFar(recAmt);
+      setPoDate(editingInvoice.poDate || firstMatchedPo?.issueDate || getLocalDateString());
+      setPoValue(Number(editingInvoice.poValue ?? firstMatchedPo?.totalValueNative ?? 0));
+      setMilestonesText(editingInvoice.milestone || editingInvoice.milestones || '');
+      setPaymentReceived(editingInvoice.status === 'Paid' || Boolean(editingInvoice.isPaid));
+      setPaidDate(editingInvoice.paidDate || getLocalDateString());
+      setNotes(editingInvoice.notes || '');
+      setAttachedFiles(Array.isArray(editingInvoice.attachedDocuments) ? editingInvoice.attachedDocuments : []);
+      return;
     }
-  }, [isOpen]);
+
+    setSelectedProjects([]);
+    setSelectedClientPoIds([]);
+    setSelectedPaymentMilestone('');
+    const year = new Date().getFullYear();
+    const count = (invoicesList.length || 0) + 1;
+    const typeCode = importExport === 'Export' ? 'EXP' : 'DOM';
+    const autoNum = `VOL-${typeCode}-INV-${year}${String(count).padStart(3, '0')}`;
+    setInvoiceNumber(autoNum);
+    const today = getLocalDateString();
+    setInvoicingDate(today);
+    setMonth(getMonthString(today));
+    setPaidDate(today);
+  }, [isOpen, editingInvoice]);
 
   // Keep month in sync when invoicingDate changes
   const handleInvoicingDateChange = (val) => {
@@ -538,6 +605,16 @@ const GenerateInvoiceModal = ({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    setSubmitError('');
+
+    if (invoicingDate && lockedPeriods.length > 0 && isDateInLockedPeriod(invoicingDate, lockedPeriods)) {
+      setSubmitError(`The date ${invoicingDate} falls in a locked accounting period (${invoicingDate.slice(0, 7)}). Modifications are prohibited.`);
+      return;
+    }
+    if (editingInvoice?.issueDate && lockedPeriods.length > 0 && isDateInLockedPeriod(editingInvoice.issueDate, lockedPeriods)) {
+      setSubmitError(`The existing invoice date ${editingInvoice.issueDate} belongs to a locked period (${editingInvoice.issueDate.slice(0, 7)}).`);
+      return;
+    }
 
     // Determine payment settlement status
     const isFullyPaid = paymentReceived || (numInvoiceVal > 0 && numReceived >= numInvoiceVal);
@@ -545,7 +622,9 @@ const GenerateInvoiceModal = ({
       ? 'Paid'
       : numReceived > 0
       ? 'Partially Paid'
-      : 'Pending';
+      : (editingInvoice?.status && editingInvoice.status !== 'Paid' && editingInvoice.status !== 'Partially Paid'
+          ? editingInvoice.status
+          : 'Pending');
 
     // Calculate due date
     const dDate = new Date(invoicingDate || new Date());
@@ -561,9 +640,16 @@ const GenerateInvoiceModal = ({
       ? selectedProjects.join(', ')
       : (activePos[0]?.linkedProject || activePos[0]?.projectName || '');
 
+    const baseVal = parseFloat(invoiceValue) || 0;
+    const computedTaxPercent =
+      baseVal > 0 && numInvoiceVal > baseVal
+        ? Math.round(((numInvoiceVal - baseVal) / baseVal) * 10000) / 100
+        : Number(editingInvoice?.taxPercent || 0);
+
     onSave({
-      id: `INV-${Date.now()}`,
-      invoiceNumber: invoiceNumber.trim() || `VOL-EXP-INV-${Date.now()}`,
+      ...(editingInvoice || {}),
+      id: editingInvoice?.id || `INV-${Date.now()}`,
+      invoiceNumber: invoiceNumber.trim() || editingInvoice?.invoiceNumber || `VOL-EXP-INV-${Date.now()}`,
       linkedPo: cleanPoNum,
       poNumber: cleanPoNum,
       clientPoNumber: cleanPoNum,
@@ -578,8 +664,9 @@ const GenerateInvoiceModal = ({
       dueDate: dueDateStr,
       paymentTermDays: parseInt(paymentTermDays) || 30,
       amountNative: numInvoiceVal,
-      invoiceValue: parseFloat(invoiceValue) || 0,
+      invoiceValue: baseVal,
       invoiceValueTax: numInvoiceVal,
+      taxPercent: computedTaxPercent,
       currency,
       exchangeRate: rate,
       amountUsd: Math.round(totalValUsd * 100) / 100,
@@ -599,28 +686,40 @@ const GenerateInvoiceModal = ({
       projectName: projectStr,
       linkedProjects: selectedProjects,
       notes: notes.trim(),
-      attachedDocuments: attachedFiles.map(f => ({
-        id: `DOC-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-        name: f.name,
-        size: f.size ? `${Math.round(f.size / 1024)} KB` : '1.2 MB',
-        type: f.type || 'application/pdf',
-        uploadDate: invoicingDate
-      }))
+      attachedDocuments: attachedFiles.map(f => (
+        f.id ? f : {
+          id: `DOC-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+          name: f.name,
+          size: f.size ? `${Math.round(f.size / 1024)} KB` : '1.2 MB',
+          type: f.type || 'application/pdf',
+          uploadDate: invoicingDate
+        }
+      ))
     });
 
-    onClose();
+    if (!editingInvoice) {
+      onClose();
+    }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-fade-in text-left">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden border border-gray-100 animate-slide-up">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-gray-100 animate-slide-up">
         {/* Header - Matches Image 2 standard */}
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/80 shrink-0">
           <div className="flex items-center gap-2.5">
-            <span className="material-symbols-outlined text-blue-600 text-[22px]">receipt_long</span>
+            <span className="material-symbols-outlined text-blue-600 text-[22px]">
+              {editingInvoice ? 'edit_document' : 'receipt_long'}
+            </span>
             <div>
-              <h3 className="text-base font-bold text-gray-900 font-display">New client invoice</h3>
-              <p className="text-xs text-gray-500">All values are stored against your account only.</p>
+              <h3 className="text-base font-bold text-gray-900 font-display">
+                {editingInvoice ? 'Edit client invoice' : 'New client invoice'}
+              </h3>
+              <p className="text-xs text-gray-500">
+                {editingInvoice
+                  ? `${editingInvoice.invoiceNumber || editingInvoice.id} — Update invoice details, PO link, or payment terms.`
+                  : 'All values are stored against your account only.'}
+              </p>
             </div>
           </div>
           <button
@@ -635,115 +734,6 @@ const GenerateInvoiceModal = ({
 
         {/* Scrollable Form Content */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto max-h-[calc(90vh-140px)] text-xs scrollbar-thin">
-          {/* 1. Document Attachment Hub & Smart Auto-Extractor (Placed First) */}
-          <div className="bg-gradient-to-br from-blue-50/70 via-indigo-50/40 to-white border border-blue-200/80 rounded-2xl p-4 space-y-3 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-2xs">
-                  <span className="material-symbols-outlined text-[16px]">upload_file</span>
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider">
-                    Attach Invoice Document / SOW
-                  </h4>
-                  <p className="text-[10.5px] text-gray-500">
-                    Upload to auto-extract and prefill invoice details
-                  </p>
-                </div>
-              </div>
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded-full border border-blue-200">
-                <span className="material-symbols-outlined text-[12px] text-blue-600">auto_awesome</span>
-                Auto-Extract
-              </span>
-            </div>
-
-            <div
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={handleDrop}
-              onClick={() => fileInputRef.current?.click()}
-              className="border-2 border-dashed border-blue-200 hover:border-blue-500 bg-white hover:bg-blue-50/20 rounded-xl p-3.5 text-center cursor-pointer transition group shadow-2xs"
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.txt,.png,.jpg,.jpeg"
-                className="hidden"
-                onChange={handleFileChange}
-              />
-              <div className="flex flex-col items-center justify-center gap-1 text-gray-500">
-                <div className="w-8 h-8 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center group-hover:scale-110 transition shadow-2xs">
-                  <span className={`material-symbols-outlined text-[20px] ${isExtracting ? 'animate-spin text-blue-600' : ''}`}>
-                    {isExtracting ? 'progress_activity' : 'cloud_upload'}
-                  </span>
-                </div>
-                <div className="text-xs font-bold text-gray-800 group-hover:text-blue-700">
-                  {isExtracting ? (
-                    <span className="text-blue-600 font-extrabold animate-pulse">Analyzing document & prefilling invoice...</span>
-                  ) : (
-                    <span>Click or drag invoice document here</span>
-                  )}
-                </div>
-                <span className="text-[10px] text-gray-400">
-                  PDF, Excel (.xlsx), Word (.docx), CSV, or Scanned Images · Extracts amounts, PO#, dates & client
-                </span>
-              </div>
-            </div>
-
-            {/* Smart Extraction Success Banner */}
-            {extractionBanner && (
-              <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200/90 rounded-xl px-3 py-2 text-xs text-emerald-900 shadow-2xs animate-fade-in">
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-emerald-600 text-[18px]">verified</span>
-                  <div>
-                    <span className="font-bold">Extracted {extractionBanner.count} fields from {extractionBanner.fileName}</span>
-                    <p className="text-[10.5px] text-emerald-700 mt-0.5">
-                      Invoice fields below were auto-populated. Review or adjust any value as needed.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setExtractionBanner(null)}
-                  className="text-emerald-500 hover:text-emerald-800 p-1 rounded-lg transition"
-                  title="Dismiss banner"
-                >
-                  <span className="material-symbols-outlined text-[16px]">close</span>
-                </button>
-              </div>
-            )}
-
-            {/* Attached file chips */}
-            {attachedFiles.length > 0 && (
-              <div className="flex flex-wrap gap-2 pt-0.5">
-                {attachedFiles.map((file, idx) => (
-                  <span
-                    key={idx}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-gray-200 text-xs text-gray-800 font-medium shadow-2xs"
-                  >
-                    <span className="material-symbols-outlined text-[15px] text-blue-600">
-                      {file.name?.toLowerCase().endsWith('.pdf') ? 'picture_as_pdf' :
-                       file.name?.toLowerCase().endsWith('.xlsx') || file.name?.toLowerCase().endsWith('.xls') ? 'table_chart' :
-                       'description'}
-                    </span>
-                    <span className="max-w-[180px] truncate">{file.name}</span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        removeFile(idx);
-                      }}
-                      className="text-gray-400 hover:text-rose-600 ml-0.5 p-0.5 rounded transition cursor-pointer"
-                      title="Remove file"
-                    >
-                      <span className="material-symbols-outlined text-[14px]">close</span>
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-
           {/* Card: Project Traceability */}
           <div className="bg-gray-50/80 rounded-xl p-4 border border-gray-200/80 shadow-2xs space-y-3">
             <div>
@@ -834,7 +824,7 @@ const GenerateInvoiceModal = ({
                   }
                 }}
                 options={availableClients}
-                placeholder="e.g. Expertise Contracting"
+                placeholder=""
                 required
                 inputClassName="h-11 px-4"
               />
@@ -849,7 +839,7 @@ const GenerateInvoiceModal = ({
                 required
                 value={invoiceNumber}
                 onChange={(e) => setInvoiceNumber(e.target.value)}
-                placeholder="VOL-EXP-INV-2026002"
+                placeholder=""
                 className="w-full h-11 px-4 bg-white border border-gray-200 rounded-xl text-xs text-gray-900 placeholder:text-gray-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition shadow-2xs font-mono font-bold"
               />
             </div>
@@ -928,7 +918,7 @@ const GenerateInvoiceModal = ({
                     setLocationOpen(true);
                   }}
                   onFocus={() => setLocationOpen(true)}
-                  placeholder="e.g. Riyadh, Saudi Arabia"
+                  placeholder=""
                   className="w-full h-11 pl-4 pr-10 bg-white border border-gray-200 rounded-xl text-xs text-gray-900 placeholder:text-gray-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition shadow-2xs font-medium"
                 />
                 <button
@@ -1076,7 +1066,7 @@ const GenerateInvoiceModal = ({
                 rows={2}
                 value={milestonesText}
                 onChange={(e) => setMilestonesText(e.target.value)}
-                placeholder="e.g. M2 of 3 — first delivery"
+                placeholder=""
                 className="w-full p-3.5 bg-white border border-gray-200 rounded-xl text-xs text-gray-900 placeholder:text-gray-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition shadow-2xs resize-none"
               />
             </div>
@@ -1126,6 +1116,13 @@ const GenerateInvoiceModal = ({
             />
           </div>
 
+          {submitError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium flex items-center gap-2">
+              <span className="material-symbols-outlined text-[16px] text-rose-500 shrink-0">error</span>
+              <span>{submitError}</span>
+            </div>
+          )}
+
           {/* Footer Actions */}
           <div className="pt-4 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
             <div className="text-xs text-gray-500">
@@ -1140,16 +1137,20 @@ const GenerateInvoiceModal = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-5 py-2.5 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-xl transition"
+                disabled={isSubmitting}
+                className="px-5 py-2.5 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-xl transition disabled:opacity-50 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-6 py-2.5 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition shadow-xs flex items-center gap-2 active:scale-95"
+                disabled={isSubmitting}
+                className="px-6 py-2.5 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition shadow-xs flex items-center gap-2 active:scale-95 disabled:opacity-50 cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[17px]">receipt_long</span>
-                <span>Save Client Invoice</span>
+                <span className="material-symbols-outlined text-[17px]">
+                  {editingInvoice ? 'check' : 'receipt_long'}
+                </span>
+                <span>{isSubmitting ? 'Saving...' : (editingInvoice ? 'Save Changes' : 'Save Client Invoice')}</span>
               </button>
             </div>
           </div>

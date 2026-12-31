@@ -84,7 +84,7 @@ const CreateProjectModal = ({
             <input
               type="text"
               required
-              placeholder="e.g. Smart Grid Cloud IoT Phase III"
+              placeholder=""
               value={projectName}
               onChange={(e) => setProjectName(e.target.value)}
               className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-medium"
@@ -125,7 +125,7 @@ const CreateProjectModal = ({
               <input
                 type="number"
                 required
-                placeholder="e.g. 500000"
+                placeholder=""
                 value={contractValue}
                 onChange={(e) => setContractValue(e.target.value)}
                 className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-bold"

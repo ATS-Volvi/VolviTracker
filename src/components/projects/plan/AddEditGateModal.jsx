@@ -135,7 +135,7 @@ export function AddEditGateModal({
                     setPhase(GATE_CODE_TO_PHASE[val.trim().toUpperCase()]);
                   }
                 }}
-                placeholder="e.g. SG-00"
+                placeholder=""
                 required
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-hidden focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
               />
@@ -161,7 +161,7 @@ export function AddEditGateModal({
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Solution Design Approval Gate"
+                placeholder=""
                 required
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-hidden focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
               />
@@ -183,7 +183,7 @@ export function AddEditGateModal({
               type="text"
               value={approvers}
               onChange={(e) => setApprovers(e.target.value)}
-              placeholder="e.g. Sponsor + Program Director, Project Manager"
+              placeholder=""
               className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-hidden focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
             />
           </div>
@@ -208,7 +208,7 @@ export function AddEditGateModal({
               rows={2}
               value={exitCriteria}
               onChange={(e) => setExitCriteria(e.target.value)}
-              placeholder="e.g. Project initiation formally approved and decision recorded."
+              placeholder=""
               className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-hidden focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
             />
           </div>
@@ -219,7 +219,7 @@ export function AddEditGateModal({
               type="text"
               value={notesRisk}
               onChange={(e) => setNotesRisk(e.target.value)}
-              placeholder="e.g. Verify actual status; target date has passed."
+              placeholder=""
               className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-hidden focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
             />
           </div>

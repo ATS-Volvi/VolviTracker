@@ -305,7 +305,7 @@ const EditEmployeeModal = ({ isOpen, onClose, employee, onSave, onDelete }) => {
               type="text"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              placeholder="e.g. Amara Patel"
+              placeholder=""
               className="input-field text-sm"
               required
             />

@@ -1032,7 +1032,7 @@ const AddEntityModal = ({
                   <input
                     type="text"
                     required
-                    placeholder={category === 'Client' ? "e.g. Apex Corporation LLC" : "e.g. CloudTech Systems FZ-LLC"}
+                    placeholder=""
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-medium bg-white"
@@ -1117,7 +1117,7 @@ const AddEntityModal = ({
                     </div>
                     <input
                       type="text"
-                      placeholder={taxInfo.placeholder}
+                      placeholder=""
                       value={taxIdInput}
                       onChange={(e) => setTaxIdInput(e.target.value)}
                       className="w-full h-[38px] px-3.5 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white font-mono text-xs"
@@ -1133,7 +1133,7 @@ const AddEntityModal = ({
                     </div>
                     <input
                       type="text"
-                      placeholder={taxInfo.regPlaceholder}
+                      placeholder=""
                       value={registrationNumber}
                       onChange={(e) => setRegistrationNumber(e.target.value)}
                       className="w-full h-[38px] px-3.5 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white font-mono text-xs"
@@ -1155,7 +1155,7 @@ const AddEntityModal = ({
                     </div>
                     <input
                       type="text"
-                      placeholder="e.g. 5493006MHB84DD0ZWV18 or 12-345-6789"
+                      placeholder=""
                       value={globalEntityId}
                       onChange={(e) => setGlobalEntityId(e.target.value)}
                       className="w-full h-[38px] px-3.5 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white font-mono text-xs"
@@ -1172,7 +1172,7 @@ const AddEntityModal = ({
                     </div>
                     <input
                       type="text"
-                      placeholder={taxInfo.defaultAuthority}
+                      placeholder=""
                       value={taxAuthority}
                       onChange={(e) => setTaxAuthority(e.target.value)}
                       className="w-full h-[38px] px-3.5 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white text-xs"
@@ -1438,7 +1438,7 @@ const AddEntityModal = ({
                         <label className="block text-gray-600 text-[10px] font-semibold mb-0.5">Document Title / Name</label>
                         <input
                           type="text"
-                          placeholder="e.g. Tax_Residency_Certificate.pdf"
+                          placeholder=""
                           value={manualDocTitle}
                           onChange={(e) => setManualDocTitle(e.target.value)}
                           className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg bg-white text-xs"
@@ -1468,7 +1468,7 @@ const AddEntityModal = ({
                         <label className="block text-gray-600 text-[10px] font-semibold mb-0.5">Ref / Document Number</label>
                         <input
                           type="text"
-                          placeholder="e.g. REF-2025-9910"
+                          placeholder=""
                           value={manualDocRef}
                           onChange={(e) => setManualDocRef(e.target.value)}
                           className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg bg-white text-xs"
@@ -1627,7 +1627,7 @@ const AddEntityModal = ({
                           </label>
                           <input
                             type="text"
-                            placeholder="e.g. Marcus Vance"
+                            placeholder=""
                             value={s.name}
                             onChange={(e) => handleStakeholderChange(idx, 'name', e.target.value)}
                             className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white font-medium"
@@ -1640,7 +1640,7 @@ const AddEntityModal = ({
                           </label>
                           <input
                             type="tel"
-                            placeholder="e.g. +1 415 555-0192"
+                            placeholder=""
                             value={s.phone}
                             onChange={(e) => handleStakeholderChange(idx, 'phone', e.target.value)}
                             className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white"
@@ -1653,7 +1653,7 @@ const AddEntityModal = ({
                           </label>
                           <input
                             type="text"
-                            placeholder="e.g. Procurement Lead"
+                            placeholder=""
                             value={s.role}
                             onChange={(e) => handleStakeholderChange(idx, 'role', e.target.value)}
                             className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white"
@@ -1668,7 +1668,7 @@ const AddEntityModal = ({
                           </label>
                           <input
                             type="email"
-                            placeholder="e.g. m.vance@company.com"
+                            placeholder=""
                             value={s.email}
                             onChange={(e) => handleStakeholderChange(idx, 'email', e.target.value)}
                             className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white"
@@ -1681,7 +1681,7 @@ const AddEntityModal = ({
                           </label>
                           <input
                             type="text"
-                            placeholder="e.g. Procurement & Sourcing"
+                            placeholder=""
                             value={s.dept || s.department || ''}
                             onChange={(e) => handleStakeholderChange(idx, 'dept', e.target.value)}
                             className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white"

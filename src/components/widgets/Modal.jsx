@@ -6,7 +6,7 @@ export const Modal = ({
   onClose,
   title,
   children,
-  maxWidth = 'max-w-md',
+  maxWidth = 'max-w-3xl',
   headerActions = null,
   footer = null,
   noPadding = false,
@@ -27,7 +27,7 @@ export const Modal = ({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0 bg-white">
-          <h3 className="text-lg font-bold text-gray-900">{title}</h3>
+          <h3 className="text-xl font-bold text-gray-900">{title}</h3>
           <div className="flex items-center gap-2">
             {headerActions}
             <button

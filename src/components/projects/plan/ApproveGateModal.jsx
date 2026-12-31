@@ -122,7 +122,7 @@ export function ApproveGateModal({
                 value={approvedBy}
                 onChange={(e) => setApprovedBy(e.target.value)}
                 required
-                placeholder="e.g. Swastik Kumar (PM)"
+                placeholder=""
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
               />
             </div>
@@ -134,7 +134,7 @@ export function ApproveGateModal({
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. All blueprint deliverables verified and signed off by stakeholders without critical blockers."
+              placeholder=""
               className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
             />
           </div>

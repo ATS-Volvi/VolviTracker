@@ -157,7 +157,7 @@ export default function RecordSupplierInvoiceModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto animate-fade-in text-left">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full my-6 border border-gray-100 overflow-hidden animate-slide-up">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full my-6 border border-gray-100 overflow-hidden animate-slide-up">
         {/* Header */}
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-slate-50">
           <div className="flex items-center gap-2.5">
@@ -213,7 +213,7 @@ export default function RecordSupplierInvoiceModal({
                 type="text"
                 value={invoiceNumber}
                 onChange={(e) => setInvoiceNumber(e.target.value)}
-                placeholder="e.g. BILL-99120"
+                placeholder=""
                 className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-gray-900 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                 required
               />
@@ -227,7 +227,7 @@ export default function RecordSupplierInvoiceModal({
                 type="text"
                 value={supplierReference}
                 onChange={(e) => setSupplierReference(e.target.value)}
-                placeholder="e.g. INV-APEX-99120"
+                placeholder=""
                 className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-mono text-gray-900 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               />
             </div>
@@ -243,7 +243,7 @@ export default function RecordSupplierInvoiceModal({
                 type="text"
                 value={supplierName}
                 onChange={(e) => setSupplierName(e.target.value)}
-                placeholder="e.g. Apex Cloud Infrastructure Ltd"
+                placeholder=""
                 className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-900 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                 required
               />
@@ -360,7 +360,7 @@ export default function RecordSupplierInvoiceModal({
               type="text"
               value={milestoneOrItem}
               onChange={(e) => setMilestoneOrItem(e.target.value)}
-              placeholder="e.g. Month 1 Dedicated IoT Cluster Hosting"
+              placeholder=""
               className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-gray-900 focus:bg-white focus:outline-hidden"
             />
           </div>
@@ -432,7 +432,7 @@ export default function RecordSupplierInvoiceModal({
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. Rate card verified against vendor Master Services Agreement"
+              placeholder=""
               rows={2}
               className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-900 focus:bg-white focus:outline-hidden"
             />

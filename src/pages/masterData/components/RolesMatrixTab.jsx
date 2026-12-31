@@ -386,7 +386,7 @@ export default function RolesMatrixTab() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Compliance Auditor"
+                  placeholder=""
                   value={newRoleName}
                   onChange={(e) => setNewRoleName(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"

@@ -44,6 +44,7 @@ const SupplierStatementsPage = lazyWithRetry(() => import('./pages/finance/Suppl
 const CashBookFinance = lazyWithRetry(() => import('./pages/finance/CashBookFinance'));
 const CashBookInflowPage = lazyWithRetry(() => import('./pages/finance/CashBookInflowPage'));
 const CashBookOutflowPage = lazyWithRetry(() => import('./pages/finance/CashBookOutflowPage'));
+const ProjectFinancialsPage = lazyWithRetry(() => import('./pages/finance/ProjectFinancialsPage'));
 const TaxFinance = lazyWithRetry(() => import('./pages/finance/TaxFinance'));
 const CashFlowFinance = lazyWithRetry(() => import('./pages/finance/CashFlowFinance'));
 const MasterData = lazyWithRetry(() => import('./pages/masterData/MasterData'));
@@ -303,6 +304,10 @@ const App = () => {
               <Route
                 path="/finance/cash-book/outflow"
                 element={<RouteGuard><CashBookOutflowPage /></RouteGuard>}
+              />
+              <Route
+                path="/finance/cash-book/project-financials"
+                element={<RouteGuard><ProjectFinancialsPage /></RouteGuard>}
               />
               <Route
                 path="/finance/tax"

@@ -71,6 +71,12 @@ export const toClientPoDto = (row) => row ? ({
   clientName: row.client_name || '',
   flag: row.flag || '',
   country: row.country || '',
+  location: row.location || '',
+  importExport: row.import_export || 'Export',
+  expectedCompletion: row.expected_completion || '',
+  projectName: row.project_name || '',
+  linkedProject: row.project_name || '',
+  notes: row.notes || '',
   scope: row.scope || '',
   totalValueNative: toNum(row.total_value_native),
   currency: row.currency || 'USD',
@@ -538,7 +544,7 @@ export const toDocDto = (row) => row ? ({
   updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : ''
 }) : null;
 
-const SCHEMA_VERSION = '2026-12-27-v1';
+const SCHEMA_VERSION = '2026-12-31-v2';
 let isInitialized = false;
 let initPromise = null;
 
@@ -725,6 +731,11 @@ export async function initDb() {
         client_name TEXT NOT NULL,
         flag TEXT DEFAULT '',
         country TEXT DEFAULT '',
+        location TEXT DEFAULT '',
+        import_export TEXT DEFAULT 'Export',
+        expected_completion TEXT DEFAULT '',
+        project_name TEXT DEFAULT '',
+        notes TEXT DEFAULT '',
         scope TEXT DEFAULT '',
         total_value_native NUMERIC(18,2) DEFAULT 0,
         currency VARCHAR(10) DEFAULT 'USD',
@@ -741,6 +752,11 @@ export async function initDb() {
         updated_at TIMESTAMPTZ DEFAULT NOW()
       );
     `;
+    await sql`ALTER TABLE client_pos ADD COLUMN IF NOT EXISTS location TEXT DEFAULT '';`;
+    await sql`ALTER TABLE client_pos ADD COLUMN IF NOT EXISTS import_export TEXT DEFAULT 'Export';`;
+    await sql`ALTER TABLE client_pos ADD COLUMN IF NOT EXISTS expected_completion TEXT DEFAULT '';`;
+    await sql`ALTER TABLE client_pos ADD COLUMN IF NOT EXISTS project_name TEXT DEFAULT '';`;
+    await sql`ALTER TABLE client_pos ADD COLUMN IF NOT EXISTS notes TEXT DEFAULT '';`;
 
     // 9. Invoices Table
     await sql`
@@ -2745,15 +2761,18 @@ export async function getClientPos() {
 export async function createClientPo(data) {
   await initDb();
   const id = data.id || `CPO-${Date.now().toString(36).toUpperCase()}`;
+  const projectName = data.projectName ?? data.linkedProject ?? '';
   await sql`
     INSERT INTO client_pos (
-      id, po_number, issue_date, client_name, flag, country, scope,
+      id, po_number, issue_date, client_name, flag, country, location,
+      import_export, expected_completion, project_name, notes, scope,
       total_value_native, currency, exchange_rate, total_value_usd, invoiced_native,
       drawdown_percent, remaining_native, remaining_percent, terms, status, milestones,
       created_at, updated_at
     ) VALUES (
       ${id}, ${data.poNumber || ''}, ${data.issueDate || ''}, ${data.clientName || ''},
-      ${data.flag || ''}, ${data.country || ''}, ${data.scope || ''},
+      ${data.flag || ''}, ${data.country || ''}, ${data.location || ''},
+      ${data.importExport || 'Export'}, ${data.expectedCompletion || ''}, ${projectName}, ${data.notes || ''}, ${data.scope || ''},
       ${toNum(data.totalValueNative)}, ${data.currency || 'USD'}, ${toNum(data.exchangeRate, 1.0)},
       ${toNum(data.totalValueUsd)}, ${toNum(data.invoicedNative)}, ${toNum(data.drawdownPercent)},
       ${toNum(data.remainingNative)}, ${toNum(data.remainingPercent)}, ${data.terms || 'Net 30'},
@@ -2766,6 +2785,11 @@ export async function createClientPo(data) {
       client_name = EXCLUDED.client_name,
       flag = EXCLUDED.flag,
       country = EXCLUDED.country,
+      location = EXCLUDED.location,
+      import_export = EXCLUDED.import_export,
+      expected_completion = EXCLUDED.expected_completion,
+      project_name = EXCLUDED.project_name,
+      notes = EXCLUDED.notes,
       scope = EXCLUDED.scope,
       total_value_native = EXCLUDED.total_value_native,
       currency = EXCLUDED.currency,
@@ -2828,6 +2852,13 @@ export async function updateClientPo(id, updates, user = null) {
   const clientName = updates.clientName !== undefined ? updates.clientName : cur.client_name;
   const flag = updates.flag !== undefined ? updates.flag : cur.flag;
   const country = updates.country !== undefined ? updates.country : cur.country;
+  const location = updates.location !== undefined ? updates.location : (cur.location || '');
+  const importExport = updates.importExport !== undefined ? updates.importExport : (cur.import_export || 'Export');
+  const expectedCompletion = updates.expectedCompletion !== undefined ? updates.expectedCompletion : (cur.expected_completion || '');
+  const projectName = updates.projectName !== undefined
+    ? updates.projectName
+    : (updates.linkedProject !== undefined ? updates.linkedProject : (cur.project_name || ''));
+  const notes = updates.notes !== undefined ? updates.notes : (cur.notes || '');
   const scope = updates.scope !== undefined ? updates.scope : cur.scope;
   const totalValueNative = updates.totalValueNative !== undefined ? toNum(updates.totalValueNative) : toNum(cur.total_value_native);
   const currency = updates.currency !== undefined ? updates.currency : cur.currency;
@@ -2848,6 +2879,11 @@ export async function updateClientPo(id, updates, user = null) {
       client_name = ${clientName},
       flag = ${flag},
       country = ${country},
+      location = ${location},
+      import_export = ${importExport},
+      expected_completion = ${expectedCompletion},
+      project_name = ${projectName},
+      notes = ${notes},
       scope = ${scope},
       total_value_native = ${totalValueNative},
       currency = ${currency},

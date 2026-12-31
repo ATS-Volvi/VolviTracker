@@ -213,7 +213,7 @@ const TaskStatusCell = ({ task, onStatusChange }) => {
   );
 };
 
-export function SprintPlanTab({ project, focusedSprintId = null, onClearFocusedSprint }) {
+export function SprintPlanTab({ project }) {
   const { user, isAdmin, isProjectManager, isProjectLead, canEditCompletionDate: authCanEditCompletion } = useAuth();
   const { tasks: allTasks = [], projects: allProjects = [], employees = [], addTask, updateTask, removeTask } = useData();
   const { addToast } = useToast();
@@ -230,7 +230,6 @@ export function SprintPlanTab({ project, focusedSprintId = null, onClearFocusedS
 
   // Collapsed sprints set
   const [collapsedSprints, setCollapsedSprints] = useState(new Set());
-  const [highlightedSprintId, setHighlightedSprintId] = useState(null);
   const [selectedTaskIds, setSelectedTaskIds] = useState(new Set());
 
   // Modals
@@ -287,46 +286,6 @@ export function SprintPlanTab({ project, focusedSprintId = null, onClearFocusedS
     window.addEventListener('project_plan_updated', handlePlanUpdated);
     return () => window.removeEventListener('project_plan_updated', handlePlanUpdated);
   }, [projectId, loadPlan]);
-
-  // Scroll to, expand, and briefly highlight a sprint navigated from Stage Gates
-  useEffect(() => {
-    if (!focusedSprintId || loading) return;
-    const targetId = String(focusedSprintId);
-    const exists = (planData.sprints || []).some((s) => String(s.id) === targetId);
-    if (!exists) return;
-
-    // Reset filters so the target sprint is always visible
-    setStatusFilter('ALL');
-    setPriorityFilter('ALL');
-    setPhaseFilter('ALL');
-
-    // Expand target sprint if collapsed
-    setCollapsedSprints((prev) => {
-      if (!prev.has(targetId)) return prev;
-      const next = new Set(prev);
-      next.delete(targetId);
-      return next;
-    });
-
-    setHighlightedSprintId(targetId);
-
-    const scrollTimer = setTimeout(() => {
-      const el = document.getElementById(`sprint-card-${targetId}`);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-      onClearFocusedSprint?.();
-    }, 80);
-
-    const clearHighlightTimer = setTimeout(() => {
-      setHighlightedSprintId((cur) => (cur === targetId ? null : cur));
-    }, 2400);
-
-    return () => {
-      clearTimeout(scrollTimer);
-      clearTimeout(clearHighlightTimer);
-    };
-  }, [focusedSprintId, loading, planData.sprints, onClearFocusedSprint]);
 
   // Unified list of tasks for this project
   const projectTasks = useMemo(() => {
@@ -1114,18 +1073,8 @@ export function SprintPlanTab({ project, focusedSprintId = null, onClearFocusedS
               }).length;
               const phaseTheme = getPhaseTheme(s.phase);
 
-              const isHighlighted = highlightedSprintId === String(s.id);
-
               return (
-                <div
-                  key={s.id}
-                  id={`sprint-card-${s.id}`}
-                  className={`bg-white rounded-2xl border shadow-2xs overflow-hidden scroll-mt-6 transition-all duration-300 ${
-                    isHighlighted
-                      ? 'border-blue-500 ring-2 ring-blue-500/30 shadow-lg shadow-blue-500/10'
-                      : 'border-slate-200'
-                  }`}
-                >
+                <div key={s.id} className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
                   {/* Sprint Collapsible Header */}
                   <div
                     onClick={() => toggleSprintCollapse(String(s.id))}
@@ -1315,7 +1264,7 @@ export function SprintPlanTab({ project, focusedSprintId = null, onClearFocusedS
                               <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[116px] whitespace-nowrap">Status</th>
                               <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[124px] whitespace-nowrap">Mark Completed</th>
                               <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[124px] whitespace-nowrap">Due Date</th>
-                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[116px] whitespace-nowrap">Completed</th>
+                              <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[132px] whitespace-nowrap">Completion Date</th>
                               <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[100px] whitespace-nowrap">Priority</th>
                               <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-right pr-4 w-[148px] whitespace-nowrap">Actions</th>
                             </tr>
@@ -1623,7 +1572,7 @@ export function SprintPlanTab({ project, focusedSprintId = null, onClearFocusedS
                         <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[116px] whitespace-nowrap">Status</th>
                         <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[124px] whitespace-nowrap">Mark Completed</th>
                         <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[124px] whitespace-nowrap">Due Date</th>
-                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[116px] whitespace-nowrap">Completed</th>
+                        <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[132px] whitespace-nowrap">Completion Date</th>
                         <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-[100px] whitespace-nowrap">Priority</th>
                         <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-right pr-4 w-[148px] whitespace-nowrap">Actions</th>
                       </tr>

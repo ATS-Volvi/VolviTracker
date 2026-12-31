@@ -91,7 +91,7 @@ const UploadVaultModal = ({
             <label className="block text-gray-700 font-semibold mb-1">Document Title / Description</label>
             <input
               type="text"
-              placeholder="e.g. Executed Master Agreement 2025"
+              placeholder=""
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
@@ -128,7 +128,7 @@ const UploadVaultModal = ({
               </div>
               <input
                 type="text"
-                placeholder="Or specify filename (e.g. Entity_CR_Verified.pdf)"
+                placeholder=""
                 value={fileName}
                 onChange={(e) => setFileName(e.target.value)}
                 className="mt-2 w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs"

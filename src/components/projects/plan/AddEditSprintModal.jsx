@@ -121,7 +121,7 @@ export function AddEditSprintModal({
                 type="text"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                placeholder="e.g. Sprint 1"
+                placeholder=""
                 required
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               />
@@ -149,7 +149,7 @@ export function AddEditSprintModal({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Sprint 1 - Core Architecture"
+              placeholder=""
               className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
             />
           </div>
@@ -181,7 +181,7 @@ export function AddEditSprintModal({
               rows={2}
               value={goal}
               onChange={(e) => setGoal(e.target.value)}
-              placeholder="e.g. Complete blueprint sign-off and environment connectivity"
+              placeholder=""
               className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
             />
           </div>

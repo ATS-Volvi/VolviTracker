@@ -1104,7 +1104,7 @@ export const TasksTab = ({
             <div className="sm:col-span-5">
               <input
                 type="text"
-                placeholder="Task title (e.g. Design wireframes, Review contract)..."
+                placeholder=""
                 className="input-field text-xs h-9.5 bg-white shadow-2xs"
                 value={quickTitle}
                 onChange={(e) => setQuickTitle(e.target.value)}
@@ -1360,7 +1360,7 @@ export const TasksTab = ({
                       <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-32">Status</th>
                       <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-32">Mark Completed</th>
                       <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-32">Due Date</th>
-                      <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-32">Completed</th>
+                      <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-36 whitespace-nowrap">Completion Date</th>
                       <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-left w-24">Priority</th>
                       <th className="py-3 px-3 font-semibold text-xs text-gray-600 text-right pr-4 w-28">Actions</th>
                     </tr>

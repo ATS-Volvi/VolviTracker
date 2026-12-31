@@ -18,7 +18,6 @@ import {
 } from './financeCalcs';
 import { exportInvoicesToSpreadsheet } from './financeExports';
 import {
-  FinancePageHeader,
   FinanceStatusBadge,
   FinanceDetailDrawer,
   FinanceEmptyState,
@@ -79,6 +78,7 @@ export default function ClientInvoicesPage() {
   const [createInvoiceOpen, setCreateInvoiceOpen] = useState(false);
   const [sampleInvoiceOpen, setSampleInvoiceOpen] = useState(false);
   const [selectedInvoiceForSample, setSelectedInvoiceForSample] = useState(null);
+  const [sampleInvoiceVariant, setSampleInvoiceVariant] = useState('tax');
   const [editInvoiceOpen, setEditInvoiceOpen] = useState(false);
   const [selectedInvoiceForEdit, setSelectedInvoiceForEdit] = useState(null);
   const [voidModalOpen, setVoidModalOpen] = useState(false);
@@ -233,66 +233,27 @@ export default function ClientInvoicesPage() {
     const partiallyPaidInvoices = active.filter((i) => i.calculatedStatus === 'Partially Paid');
     const partiallyPaidCount = partiallyPaidInvoices.length;
     const partiallyPaidBalance = partiallyPaidInvoices.reduce((sum, i) => sum + (Number(i.calculatedBalanceUsd) || 0), 0);
+    const openInvoices = active.filter((i) => Number(i.calculatedBalanceUsd || 0) > 0);
+    const nextDueInvoice = openInvoices
+      .filter((i) => i.dueDate)
+      .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate))[0];
+    const collectedPercent = totalInvoiced > 0
+      ? Math.min(100, Math.round((paidAmount / totalInvoiced) * 100))
+      : 0;
 
-    return [
-      {
-        id: 'total-invoiced',
-        label: 'TOTAL INVOICED',
-        value: totalInvoiced,
-        icon: 'receipt',
-        iconColor: 'text-blue-500',
-        subtext: `${active.length} active invoices issued`,
-        subtextColor: 'text-gray-500'
-      },
-      {
-        id: 'outstanding-amount',
-        label: 'OUTSTANDING AMOUNT',
-        value: outstandingAmount,
-        icon: 'account_balance_wallet',
-        iconColor: 'text-amber-500',
-        subtext: 'Pending collection',
-        subtextColor: 'text-amber-600'
-      },
-      {
-        id: 'overdue-amount',
-        label: 'OVERDUE AMOUNT',
-        value: overdueAmount,
-        icon: 'warning',
-        iconColor: 'text-rose-500',
-        subtext: overdueCount > 0 ? 'Exceeds credit terms' : 'No overdue balance',
-        subtextColor: overdueAmount > 0 ? 'text-rose-600' : 'text-emerald-600'
-      },
-      {
-        id: 'paid-amount',
-        label: 'PAID AMOUNT',
-        value: paidAmount,
-        icon: 'payments',
-        iconColor: 'text-emerald-500',
-        subtext: 'Reconciled collections',
-        subtextColor: 'text-emerald-600'
-      },
-      {
-        id: 'partially-paid',
-        label: 'PARTIALLY PAID INVOICES',
-        value: partiallyPaidCount,
-        formatCurrency: false,
-        icon: 'hourglass_top',
-        iconColor: 'text-amber-500',
-        badge: partiallyPaidBalance > 0 ? `$${Math.round(partiallyPaidBalance).toLocaleString()} due` : undefined,
-        subtext: partiallyPaidCount > 0 ? `${partiallyPaidCount} invoices with partial wire` : 'None pending partial',
-        subtextColor: 'text-amber-600'
-      },
-      {
-        id: 'overdue-count',
-        label: 'OVERDUE INVOICE COUNT',
-        value: overdueCount,
-        formatCurrency: false,
-        icon: 'schedule',
-        iconColor: overdueCount > 0 ? 'text-rose-500' : 'text-gray-400',
-        subtext: overdueCount > 0 ? 'Follow-up notices due' : 'All within terms',
-        subtextColor: overdueCount > 0 ? 'text-rose-600' : 'text-emerald-600'
-      }
-    ];
+    return {
+      activeCount: active.length,
+      openCount: openInvoices.length,
+      nextDueDate: nextDueInvoice?.dueDate || '',
+      totalInvoiced,
+      outstandingAmount,
+      paidAmount,
+      overdueAmount,
+      overdueCount,
+      partiallyPaidCount,
+      partiallyPaidBalance,
+      collectedPercent
+    };
   }, [enrichedInvoices]);
 
   // Filtered invoices matching status tab, search, currency, client, and date range
@@ -496,150 +457,219 @@ export default function ClientInvoicesPage() {
 
   return (
     <div className="min-h-screen bg-[#FBFBFC] text-gray-900 pb-16">
-      <div className="w-full px-3 sm:px-4 pt-6 space-y-6 text-left">
-      {/* 1. Page Header */}
-      <FinancePageHeader
-        title="Client Invoices"
-        subtitle="Manage customer invoices, outstanding balances and collections."
-        module="AR"
-        moduleName="Accounts Receivable"
-        primaryAction={{
-          label: 'Create Invoice',
-          icon: 'add',
-          onClick: () => setCreateInvoiceOpen(true)
-        }}
-        secondaryAction={{
-          label: 'Preview PDF Template',
-          icon: 'visibility',
-          onClick: () => {
-            setSelectedInvoiceForSample(null);
-            setSampleInvoiceOpen(true);
-          }
-        }}
-        onExportXlsx={() => exportInvoicesToSpreadsheet(filteredInvoices, 'xlsx')}
-        onExportCsv={() => exportInvoicesToSpreadsheet(filteredInvoices, 'csv')}
-      />
-
-      {error && <FinanceErrorBanner message={error} onRetry={loadData} />}
-
-      {/* 2. Top 6 KPI Cards */}
-      {loading ? (
-        <KpiCardsSkeleton count={6} columns="grid-cols-2 sm:grid-cols-3 lg:grid-cols-6" />
-      ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {kpiMetrics.map((card) => (
-            <div
-              key={card.id}
-              className="bg-white rounded-2xl border border-gray-100 p-4 shadow-xs hover:border-gray-200 transition relative overflow-hidden"
-            >
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                  {card.label}
-                </span>
-                {card.icon && (
-                  <span className={`material-symbols-outlined text-[16px] ${card.iconColor || 'text-gray-400'}`}>
-                    {card.icon}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-baseline gap-1.5">
-                <div className="text-xl sm:text-2xl font-extrabold text-gray-900 font-display tracking-tight">
-                  {card.formatCurrency !== false && typeof card.value === 'number'
-                    ? formatFinanceCurrency(card.value, 'USD')
-                    : card.value}
-                </div>
-                {card.badge && (
-                  <span className="text-[9px] font-bold px-1 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">
-                    {card.badge}
-                  </span>
-                )}
-              </div>
-
-              {card.subtext && (
-                <p className={`text-[10px] font-medium mt-1 truncate ${card.subtextColor || 'text-gray-400'}`}>
-                  {card.subtext}
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* 3. Zoho Books Style Status Filter Tabs */}
-      <div className="bg-white rounded-2xl border border-gray-100 p-1.5 shadow-xs flex items-center gap-1 overflow-x-auto">
-        {[
-          { key: 'ALL', label: 'All Invoices' },
-          { key: 'Draft', label: 'Draft' },
-          { key: 'Sent', label: 'Sent' },
-          { key: 'Unpaid', label: 'Unpaid' },
-          { key: 'Partially Paid', label: 'Partially Paid' },
-          { key: 'Paid', label: 'Paid' },
-          { key: 'Overdue', label: 'Overdue' },
-          { key: 'Void', label: 'Void' }
-        ].map((tab) => {
-          const isActive = selectedStatusTab === tab.key;
-          const count = statusCounts[tab.key] || 0;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => {
-                setSelectedStatusTab(tab.key);
-                setCurrentPage(1);
-              }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 cursor-pointer ${
-                isActive
-                  ? 'bg-gray-900 text-white shadow-xs'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                  isActive
-                    ? 'bg-gray-800 text-gray-200'
-                    : 'bg-gray-100 text-gray-500'
-                }`}
-              >
-                {count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* 4. Filter Bar (Search, Client, Currency, Date Range) */}
-      <div className="bg-white rounded-2xl border border-gray-100 p-4 shadow-xs space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 flex-wrap">
-          {/* Search Input */}
-          <div className="relative flex-1 min-w-[240px] max-w-md">
-            <span className="material-symbols-outlined text-[18px] text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 select-none pointer-events-none">
-              search
-            </span>
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setCurrentPage(1);
-              }}
-              placeholder="Search by invoice number, client, PO..."
-              className="w-full pl-9 pr-8 py-2 text-xs bg-gray-50/70 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-gray-800 placeholder-gray-400 font-medium transition"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[16px]">cancel</span>
-              </button>
-            )}
+      <div className="w-full px-3 sm:px-4 pt-6 space-y-5 text-left">
+        {/* 1. Clean Page Header */}
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight leading-tight">
+              Client Invoices
+            </h1>
+            <p className="text-sm text-gray-500 mt-1">
+              Manage customer invoices, outstanding balances and collections.
+            </p>
           </div>
 
-          {/* Secondary Controls */}
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-nowrap overflow-x-auto pb-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => exportInvoicesToSpreadsheet(filteredInvoices, 'xlsx')}
+              className="px-3.5 py-2 text-xs font-semibold text-gray-700 bg-white hover:bg-gray-50 border border-gray-200 rounded-xl shadow-2xs transition whitespace-nowrap cursor-pointer"
+              title="Export to Excel (.xlsx)"
+            >
+              Excel
+            </button>
+            <button
+              type="button"
+              onClick={() => exportInvoicesToSpreadsheet(filteredInvoices, 'csv')}
+              className="px-3.5 py-2 text-xs font-semibold text-gray-700 bg-white hover:bg-gray-50 border border-gray-200 rounded-xl shadow-2xs transition whitespace-nowrap cursor-pointer"
+              title="Export to CSV (.csv)"
+            >
+              CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedInvoiceForSample(null);
+                setSampleInvoiceVariant('tax');
+                setSampleInvoiceOpen(true);
+              }}
+              className="px-3.5 py-2 text-xs font-semibold text-gray-700 bg-white hover:bg-gray-50 border border-gray-200 rounded-xl shadow-2xs transition whitespace-nowrap cursor-pointer"
+            >
+              Preview PDF Template
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreateInvoiceOpen(true)}
+              className="px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:scale-[0.98] rounded-xl shadow-md shadow-blue-600/20 transition whitespace-nowrap cursor-pointer inline-flex items-center gap-1"
+            >
+              <span>+ Create Invoice</span>
+            </button>
+          </div>
+        </div>
+
+        {error && <FinanceErrorBanner message={error} onRetry={loadData} />}
+
+        {/* 2. Hero Bento KPI Grid */}
+        {loading ? (
+          <KpiCardsSkeleton count={5} columns="grid-cols-1 sm:grid-cols-2 lg:grid-cols-5" />
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            {/* Left Dark Navy Hero Card */}
+            <div className="lg:col-span-5 bg-[#0d1b3e] text-white rounded-2xl p-6 shadow-md flex flex-col justify-between min-h-[208px]">
+              <div>
+                <div className="text-xs font-medium text-slate-300">Outstanding amount</div>
+                <div className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight mt-1.5 tabular-nums">
+                  {formatFinanceCurrency(kpiMetrics.outstandingAmount, 'USD')}
+                </div>
+                <div className="text-xs font-semibold text-amber-300 mt-2.5">
+                  {kpiMetrics.openCount > 0
+                    ? `Pending collection · ${kpiMetrics.openCount} open${kpiMetrics.nextDueDate ? `, due ${formatDate(kpiMetrics.nextDueDate)}` : ''}`
+                    : 'All invoices collected'}
+                </div>
+              </div>
+
+              <div className="pt-5 space-y-2.5">
+                <div className="w-full h-2 rounded-full bg-white/15 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-emerald-400 transition-all duration-500"
+                    style={{ width: `${kpiMetrics.collectedPercent}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-xs text-slate-300 font-medium">
+                  <span>{kpiMetrics.collectedPercent}% collected</span>
+                  <span className="tabular-nums">
+                    {formatFinanceCurrency(kpiMetrics.paidAmount, 'USD')} of {formatFinanceCurrency(kpiMetrics.totalInvoiced, 'USD')}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Right 4 Metric Cards (3 top + 1 bottom) */}
+            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4 content-start">
+              {/* Total invoiced */}
+              <div className="bg-white rounded-2xl border border-gray-200/80 p-5 shadow-2xs flex flex-col justify-between min-h-[112px]">
+                <div className="text-xs font-medium text-gray-500">Total invoiced</div>
+                <div className="text-2xl font-extrabold text-gray-900 tracking-tight mt-1 tabular-nums">
+                  {formatFinanceCurrency(kpiMetrics.totalInvoiced, 'USD')}
+                </div>
+                <div className="text-xs text-gray-500 mt-1.5">
+                  {kpiMetrics.activeCount} active {kpiMetrics.activeCount === 1 ? 'invoice' : 'invoices'} issued
+                </div>
+              </div>
+
+              {/* Paid amount */}
+              <div className="bg-white rounded-2xl border border-gray-200/80 p-5 shadow-2xs flex flex-col justify-between min-h-[112px]">
+                <div className="text-xs font-medium text-gray-500">Paid amount</div>
+                <div className="text-2xl font-extrabold text-gray-900 tracking-tight mt-1 tabular-nums">
+                  {formatFinanceCurrency(kpiMetrics.paidAmount, 'USD')}
+                </div>
+                <div className="text-xs font-medium text-emerald-600 mt-1.5">
+                  Reconciled collections
+                </div>
+              </div>
+
+              {/* Overdue amount */}
+              <div className="bg-white rounded-2xl border border-gray-200/80 p-5 shadow-2xs flex flex-col justify-between min-h-[112px]">
+                <div className="text-xs font-medium text-gray-500">Overdue amount</div>
+                <div className="text-2xl font-extrabold text-gray-900 tracking-tight mt-1 tabular-nums">
+                  {formatFinanceCurrency(kpiMetrics.overdueAmount, 'USD')}
+                </div>
+                <div className={`text-xs font-medium mt-1.5 ${kpiMetrics.overdueCount > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                  {kpiMetrics.overdueCount} overdue {kpiMetrics.overdueCount === 1 ? 'invoice' : 'invoices'} · {kpiMetrics.overdueCount > 0 ? 'requires attention' : 'all within terms'}
+                </div>
+              </div>
+
+              {/* Partially paid invoices */}
+              <div className="bg-white rounded-2xl border border-gray-200/80 p-5 shadow-2xs flex flex-col justify-between min-h-[104px]">
+                <div className="text-xs font-medium text-gray-500">Partially paid invoices</div>
+                <div className="text-2xl font-extrabold text-gray-900 tracking-tight mt-1 tabular-nums">
+                  {kpiMetrics.partiallyPaidCount}
+                </div>
+                <div className="text-xs font-medium text-amber-700 mt-1.5">
+                  {kpiMetrics.partiallyPaidCount > 0
+                    ? `${formatFinanceCurrency(kpiMetrics.partiallyPaidBalance, 'USD')} pending balance`
+                    : 'None pending partial'}
+                </div>
+              </div>
+
+              {/* Overdue invoice count */}
+              <div className="bg-white rounded-2xl border border-gray-200/80 p-5 shadow-2xs flex flex-col justify-between min-h-[104px]">
+                <div className="text-xs font-medium text-gray-500">Overdue invoice count</div>
+                <div className="text-2xl font-extrabold text-gray-900 tracking-tight mt-1 tabular-nums">
+                  {kpiMetrics.overdueCount}
+                </div>
+                <div className={`text-xs font-medium mt-1.5 ${kpiMetrics.overdueCount > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                  {kpiMetrics.overdueCount > 0 ? 'Requires immediate follow-up' : 'All within terms'}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 3. Unified Status Tabs + Filter Toolbar + Invoice Table Card */}
+        <div className="bg-white rounded-2xl border border-gray-200/80 shadow-xs overflow-hidden">
+          {/* Row A: Status Filter Tabs */}
+          <div className="px-5 pt-4 pb-3 border-b border-gray-100 flex items-center gap-2 overflow-x-auto">
+            {[
+              { key: 'ALL', label: 'All Invoices' },
+              { key: 'Draft', label: 'Draft' },
+              { key: 'Sent', label: 'Sent' },
+              { key: 'Unpaid', label: 'Unpaid' },
+              { key: 'Partially Paid', label: 'Partially Paid' },
+              { key: 'Paid', label: 'Paid' },
+              { key: 'Overdue', label: 'Overdue' },
+              { key: 'Void', label: 'Void' }
+            ].map((tab) => {
+              const isActive = selectedStatusTab === tab.key;
+              const count = statusCounts[tab.key] || 0;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => {
+                    setSelectedStatusTab(tab.key);
+                    setCurrentPage(1);
+                  }}
+                  className={`px-3.5 py-2 rounded-xl text-xs transition flex items-center gap-1.5 shrink-0 cursor-pointer ${
+                    isActive
+                      ? 'bg-[#0d1b3e] text-white font-bold shadow-xs'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50 font-medium'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span className={`font-bold tabular-nums ${isActive ? 'text-white' : 'text-gray-900'}`}>
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Row B: Inline Search, Client, Currency & Date Range Toolbar */}
+          <div className="px-5 py-3.5 border-b border-gray-100 flex flex-wrap items-center gap-2.5">
+            {/* Search Input */}
+            <div className="relative flex-1 min-w-[220px]">
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setCurrentPage(1);
+                }}
+                placeholder="Search by invoice number, client, PO..."
+                className="w-full px-3.5 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-gray-800 placeholder-gray-400 transition"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[16px]">close</span>
+                </button>
+              )}
+            </div>
+
             {/* Client Dropdown */}
             <select
               value={clientFilter}
@@ -647,7 +677,7 @@ export default function ClientInvoicesPage() {
                 setClientFilter(e.target.value);
                 setCurrentPage(1);
               }}
-              className="text-xs bg-white border border-gray-200 rounded-xl px-3 py-1.5 font-medium text-gray-700 hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
+              className="text-xs bg-white border border-gray-200 rounded-xl px-3 py-2 font-semibold text-gray-700 hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
             >
               <option value="ALL">All Clients ({clientOptions.length})</option>
               {clientOptions.map((c) => (
@@ -658,7 +688,7 @@ export default function ClientInvoicesPage() {
             </select>
 
             {/* Currency Switcher */}
-            <div className="flex items-center gap-1 bg-gray-50/80 border border-gray-200/80 p-0.5 rounded-xl">
+            <div className="inline-flex items-center gap-0.5 bg-gray-100/90 border border-gray-200/80 p-0.5 rounded-xl">
               {['ALL', 'USD', 'INR', 'AED', 'SAR'].map((curr) => {
                 const isCurrActive = currencyFilter === curr;
                 return (
@@ -669,10 +699,10 @@ export default function ClientInvoicesPage() {
                       setCurrencyFilter(curr);
                       setCurrentPage(1);
                     }}
-                    className={`px-2 py-1 text-[11px] font-bold rounded-lg transition cursor-pointer ${
+                    className={`px-2.5 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
                       isCurrActive
                         ? 'bg-blue-600 text-white shadow-2xs'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/50'
+                        : 'text-gray-600 hover:text-gray-900'
                     }`}
                   >
                     {curr}
@@ -681,9 +711,8 @@ export default function ClientInvoicesPage() {
               })}
             </div>
 
-            {/* Date Range: From & To */}
-            <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-xl px-2 py-1 text-xs text-gray-700">
-              <span className="material-symbols-outlined text-[15px] text-gray-400">calendar_today</span>
+            {/* Date Range */}
+            <div className="inline-flex items-center gap-1.5">
               <input
                 type="date"
                 value={fromDate}
@@ -691,10 +720,10 @@ export default function ClientInvoicesPage() {
                   setFromDate(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="text-xs text-gray-700 font-medium focus:outline-none bg-transparent cursor-pointer"
+                className="text-xs bg-white border border-gray-200 rounded-xl px-2.5 py-2 text-gray-700 font-medium focus:outline-none focus:border-blue-500 cursor-pointer"
                 title="From Date"
               />
-              <span className="text-gray-300">→</span>
+              <span className="text-gray-400 text-xs">→</span>
               <input
                 type="date"
                 value={toDate}
@@ -702,7 +731,7 @@ export default function ClientInvoicesPage() {
                   setToDate(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="text-xs text-gray-700 font-medium focus:outline-none bg-transparent cursor-pointer"
+                className="text-xs bg-white border border-gray-200 rounded-xl px-2.5 py-2 text-gray-700 font-medium focus:outline-none focus:border-blue-500 cursor-pointer"
                 title="To Date"
               />
             </div>
@@ -727,365 +756,310 @@ export default function ClientInvoicesPage() {
               </button>
             )}
           </div>
-        </div>
-      </div>
 
-      {/* 5. Invoice Register Table (Exact required columns) */}
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="border-b border-gray-100 text-gray-500 font-semibold uppercase text-[10px] tracking-wider bg-gray-50/50 select-none">
-              <tr>
-                <th
-                  onClick={() => handleSort('invoiceNumber')}
-                  className="py-3.5 px-4 cursor-pointer hover:text-gray-900 transition font-semibold"
-                >
-                  <div className="inline-flex items-center gap-1">
-                    <span>Invoice Number</span>
-                    <span className="material-symbols-outlined text-[14px]">
-                      {sortField === 'invoiceNumber' ? (sortDirection === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'unfold_more'}
-                    </span>
-                  </div>
-                </th>
-                <th
-                  onClick={() => handleSort('clientName')}
-                  className="py-3.5 px-4 cursor-pointer hover:text-gray-900 transition font-semibold"
-                >
-                  <div className="inline-flex items-center gap-1">
-                    <span>Client Name</span>
-                    <span className="material-symbols-outlined text-[14px]">
-                      {sortField === 'clientName' ? (sortDirection === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'unfold_more'}
-                    </span>
-                  </div>
-                </th>
-                <th className="py-3.5 px-4 font-semibold">Linked Client PO</th>
-                <th
-                  onClick={() => handleSort('issueDate')}
-                  className="py-3.5 px-4 cursor-pointer hover:text-gray-900 transition font-semibold"
-                >
-                  <div className="inline-flex items-center gap-1">
-                    <span>Issue Date</span>
-                    <span className="material-symbols-outlined text-[14px]">
-                      {sortField === 'issueDate' ? (sortDirection === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'unfold_more'}
-                    </span>
-                  </div>
-                </th>
-                <th
-                  onClick={() => handleSort('dueDate')}
-                  className="py-3.5 px-4 cursor-pointer hover:text-gray-900 transition font-semibold"
-                >
-                  <div className="inline-flex items-center gap-1">
-                    <span>Due Date</span>
-                    <span className="material-symbols-outlined text-[14px]">
-                      {sortField === 'dueDate' ? (sortDirection === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'unfold_more'}
-                    </span>
-                  </div>
-                </th>
-                <th className="py-3.5 px-3 text-center font-semibold">Currency</th>
-                <th
-                  onClick={() => handleSort('amountUsd')}
-                  className="py-3.5 px-4 text-right cursor-pointer hover:text-gray-900 transition font-semibold"
-                >
-                  <div className="inline-flex items-center justify-end gap-1">
-                    <span>Invoice Amount</span>
-                    <span className="material-symbols-outlined text-[14px]">
-                      {sortField === 'amountUsd' ? (sortDirection === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'unfold_more'}
-                    </span>
-                  </div>
-                </th>
-                <th
-                  onClick={() => handleSort('receivedUsd')}
-                  className="py-3.5 px-4 text-right cursor-pointer hover:text-gray-900 transition font-semibold"
-                >
-                  <div className="inline-flex items-center justify-end gap-1">
-                    <span>Amount Received</span>
-                    <span className="material-symbols-outlined text-[14px]">
-                      {sortField === 'receivedUsd' ? (sortDirection === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'unfold_more'}
-                    </span>
-                  </div>
-                </th>
-                <th
-                  onClick={() => handleSort('balanceUsd')}
-                  className="py-3.5 px-4 text-right cursor-pointer hover:text-gray-900 transition font-semibold"
-                >
-                  <div className="inline-flex items-center justify-end gap-1">
-                    <span>Outstanding Balance</span>
-                    <span className="material-symbols-outlined text-[14px]">
-                      {sortField === 'balanceUsd' ? (sortDirection === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'unfold_more'}
-                    </span>
-                  </div>
-                </th>
-                <th className="py-3.5 px-4 text-center font-semibold">Payment Status</th>
-                <th className="py-3.5 px-4 text-right font-semibold">Actions</th>
-              </tr>
-            </thead>
+          {/* Row C: Clean 8-Column Invoice Table */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left border-collapse">
+              <thead className="border-b border-gray-100 text-gray-500 font-semibold text-xs bg-gray-50/40 select-none">
+                <tr>
+                  <th
+                    onClick={() => handleSort('invoiceNumber')}
+                    className="py-3.5 px-5 cursor-pointer hover:text-gray-900 transition font-semibold"
+                  >
+                    Invoice
+                  </th>
+                  <th
+                    onClick={() => handleSort('clientName')}
+                    className="py-3.5 px-4 cursor-pointer hover:text-gray-900 transition font-semibold"
+                  >
+                    Client
+                  </th>
+                  <th
+                    onClick={() => handleSort('issueDate')}
+                    className="py-3.5 px-4 cursor-pointer hover:text-gray-900 transition font-semibold"
+                  >
+                    Issued / Due
+                  </th>
+                  <th
+                    onClick={() => handleSort('amountUsd')}
+                    className="py-3.5 px-4 text-right cursor-pointer hover:text-gray-900 transition font-semibold"
+                  >
+                    Amount
+                  </th>
+                  <th
+                    onClick={() => handleSort('receivedUsd')}
+                    className="py-3.5 px-4 text-right cursor-pointer hover:text-gray-900 transition font-semibold"
+                  >
+                    Received
+                  </th>
+                  <th
+                    onClick={() => handleSort('balanceUsd')}
+                    className="py-3.5 px-4 text-right cursor-pointer hover:text-gray-900 transition font-semibold"
+                  >
+                    Outstanding
+                  </th>
+                  <th className="py-3.5 px-4 font-semibold">Status</th>
+                  <th className="py-3.5 px-5 text-right font-semibold">Actions</th>
+                </tr>
+              </thead>
 
-            <tbody className="divide-y divide-gray-100/80">
-              {loading ? (
-                [1, 2, 3, 4, 5, 6].map((i) => {
-                  const widths = ['w-3/4', 'w-1/2', 'w-4/5', 'w-2/3', 'w-3/5', 'w-5/6', 'w-1/3'];
-                  return (
-                    <tr key={i} className="hover:bg-slate-50/20">
-                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((c) => (
-                        <td key={c} className="py-4 px-4">
-                          <Skeleton className={`h-3 ${widths[(i + c) % widths.length]}`} />
+              <tbody className="divide-y divide-gray-100">
+                {loading ? (
+                  [1, 2, 3, 4, 5].map((i) => (
+                    <tr key={i}>
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map((c) => (
+                        <td key={c} className="py-4 px-5">
+                          <Skeleton className="h-3.5 w-24" />
                         </td>
                       ))}
                     </tr>
-                  );
-                })
-              ) : paginatedInvoices.length === 0 ? (
-                <tr>
-                  <td colSpan={11} className="p-0">
-                    <FinanceEmptyState
-                      icon="receipt_long"
-                      title="No client invoices found"
-                      description="No invoices match your selected status tab and filter criteria."
-                      action={{
-                        label: 'Create Invoice',
-                        onClick: () => setCreateInvoiceOpen(true)
-                      }}
-                    />
-                  </td>
-                </tr>
-              ) : (
-                paginatedInvoices.map((inv) => {
-                  const isVoid = inv.calculatedStatus === 'Void';
-                  const isOverdue = inv.isOverdue;
+                  ))
+                ) : paginatedInvoices.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="p-0">
+                      <FinanceEmptyState
+                        icon="receipt_long"
+                        title="No client invoices found"
+                        description="No invoices match your selected status tab and filter criteria."
+                        action={{
+                          label: 'Create Invoice',
+                          onClick: () => setCreateInvoiceOpen(true)
+                        }}
+                      />
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedInvoices.map((inv) => {
+                    const isVoid = inv.calculatedStatus === 'Void';
+                    const isOverdue = inv.isOverdue;
 
-                  return (
-                    <tr
-                      key={inv.id}
-                      onClick={() => handleOpenDrawer(inv)}
-                      className={`hover:bg-slate-50/70 transition group cursor-pointer ${
-                        isVoid ? 'bg-gray-50/40 opacity-70' : ''
-                      }`}
-                    >
-                      {/* 1. Invoice Number */}
-                      <td className="py-3.5 px-4 font-mono font-bold">
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={
+                    return (
+                      <tr
+                        key={inv.id}
+                        onClick={() => handleOpenDrawer(inv)}
+                        className={`hover:bg-slate-50/70 transition group cursor-pointer ${
+                          isVoid ? 'bg-gray-50/40 opacity-65' : ''
+                        }`}
+                      >
+                        {/* 1. Invoice & PO */}
+                        <td className="py-4 px-5 whitespace-nowrap">
+                          <div
+                            className={`text-xs font-extrabold tracking-tight ${
                               isVoid
                                 ? 'text-gray-400 line-through'
-                                : 'text-blue-700 group-hover:underline'
-                            }
+                                : 'text-blue-600 group-hover:underline'
+                            }`}
                           >
                             {inv.invoiceNumber}
+                          </div>
+                          <div className="text-[11px] text-gray-400 mt-0.5">
+                            {inv.linkedPo ? `Client PO ${inv.linkedPo}` : 'No linked PO'}
+                          </div>
+                        </td>
+
+                        {/* 2. Client & Country */}
+                        <td className="py-4 px-4">
+                          <div className="text-xs font-bold text-gray-900 truncate max-w-[220px]">
+                            {inv.clientName}
+                          </div>
+                          <div className="text-[11px] text-gray-400 mt-0.5 truncate max-w-[220px]">
+                            {inv.country || 'International'}
+                          </div>
+                        </td>
+
+                        {/* 3. Issued / Due */}
+                        <td className="py-4 px-4 whitespace-nowrap">
+                          <div className="text-xs font-medium text-gray-800">
+                            {formatDate(inv.issueDate || inv.date)}
+                          </div>
+                          <div className={`text-[11px] mt-0.5 ${isOverdue ? 'text-rose-600 font-semibold' : 'text-gray-400'}`}>
+                            {inv.dueDate
+                              ? (isOverdue ? `Overdue ${inv.daysOverdue}d · ${formatDate(inv.dueDate)}` : `Due ${formatDate(inv.dueDate)}`)
+                              : 'No due date'}
+                          </div>
+                        </td>
+
+                        {/* 4. Amount & Currency */}
+                        <td className="py-4 px-4 text-right whitespace-nowrap">
+                          <div className="text-xs font-extrabold text-gray-900 tabular-nums">
+                            ${Number(inv.calculatedTotalUsd || 0).toLocaleString()}
+                          </div>
+                          <div className="text-[11px] text-gray-400 mt-0.5 uppercase">
+                            {inv.currency || 'USD'}
+                          </div>
+                        </td>
+
+                        {/* 5. Received */}
+                        <td className="py-4 px-4 text-right whitespace-nowrap text-xs font-medium text-gray-600 tabular-nums">
+                          ${Number(inv.calculatedReceivedUsd || 0).toLocaleString()}
+                        </td>
+
+                        {/* 6. Outstanding */}
+                        <td className="py-4 px-4 text-right whitespace-nowrap text-xs font-extrabold tabular-nums">
+                          <span className={isOverdue ? 'text-rose-600' : inv.calculatedBalanceUsd > 0 ? 'text-amber-700' : 'text-emerald-600'}>
+                            ${Number(inv.calculatedBalanceUsd || 0).toLocaleString()}
                           </span>
-                        </div>
-                      </td>
+                        </td>
 
-                      {/* 2. Client Name */}
-                      <td className="py-3.5 px-4">
-                        <span className="font-bold text-gray-900 block truncate max-w-[180px]">
-                          {inv.clientName}
-                        </span>
-                        {inv.country && (
-                          <span className="text-[10px] text-gray-400 block truncate">{inv.country}</span>
-                        )}
-                      </td>
+                        {/* 7. Status */}
+                        <td className="py-4 px-4 whitespace-nowrap">
+                          <FinanceStatusBadge status={inv.calculatedStatus} />
+                        </td>
 
-                      {/* 3. Linked Client PO */}
-                      <td className="py-3.5 px-4 font-mono text-xs">
-                        {inv.linkedPo ? (
-                          <span className="inline-block px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold text-[11px] border border-slate-200">
-                            {inv.linkedPo}
-                          </span>
-                        ) : (
-                          <span className="text-gray-400 text-[11px]">Unlinked</span>
-                        )}
-                      </td>
+                        {/* 8. Actions */}
+                        <td className="py-4 px-5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            {/* Solid Emerald Pay Button */}
+                            {!isVoid && inv.calculatedBalanceUsd > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPaymentPresetInvoice(inv);
+                                  setRecordPaymentOpen(true);
+                                }}
+                                className="px-3.5 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-2xs transition cursor-pointer"
+                                title="Record Payment"
+                              >
+                                Pay
+                              </button>
+                            )}
 
-                      {/* 4. Issue Date */}
-                      <td className="py-3.5 px-4 font-mono text-gray-700 text-xs">
-                        {formatDate(inv.issueDate || inv.date)}
-                      </td>
-
-                      {/* 5. Due Date */}
-                      <td className="py-3.5 px-4 font-mono text-xs">
-                        <span className={isOverdue ? 'text-rose-700 font-bold' : 'text-gray-700'}>
-                          {formatDate(inv.dueDate)}
-                        </span>
-                        {isOverdue && (
-                          <span className="text-[9px] text-rose-600 block font-sans font-bold">
-                            {inv.daysOverdue}d overdue
-                          </span>
-                        )}
-                      </td>
-
-                      {/* 6. Currency */}
-                      <td className="py-3.5 px-3 text-center font-bold font-mono text-[11px] text-gray-600">
-                        {inv.currency || 'USD'}
-                      </td>
-
-                      {/* 7. Invoice Amount */}
-                      <td className="py-3.5 px-4 text-right font-mono">
-                        <span className="font-bold text-gray-900 block">
-                          ${Number(inv.calculatedTotalUsd || 0).toLocaleString()}
-                        </span>
-                        {inv.currency && inv.currency !== 'USD' && inv.amountNative && (
-                          <span className="text-[10px] text-gray-400 block">
-                            {inv.currency} {Number(inv.amountNative).toLocaleString()}
-                          </span>
-                        )}
-                      </td>
-
-                      {/* 8. Amount Received */}
-                      <td className="py-3.5 px-4 text-right font-mono font-bold text-emerald-700">
-                        ${Number(inv.calculatedReceivedUsd || 0).toLocaleString()}
-                      </td>
-
-                      {/* 9. Outstanding Balance */}
-                      <td className="py-3.5 px-4 text-right font-mono font-extrabold">
-                        <span className={isOverdue ? 'text-rose-700' : inv.calculatedBalanceUsd > 0 ? 'text-amber-700' : 'text-gray-500'}>
-                          ${Number(inv.calculatedBalanceUsd || 0).toLocaleString()}
-                        </span>
-                      </td>
-
-                      {/* 10. Payment Status */}
-                      <td className="py-3.5 px-4 text-center">
-                        <FinanceStatusBadge status={inv.calculatedStatus} />
-                      </td>
-
-                      {/* 11. Actions */}
-                      <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-1">
-                          {/* View Details Drawer */}
-                          <button
-                            type="button"
-                            onClick={() => handleOpenDrawer(inv)}
-                            className="p-1 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer"
-                            title="View Invoice Details"
-                          >
-                            <span className="material-symbols-outlined text-[17px]">info</span>
-                          </button>
-
-                          {/* Preview / Print PDF */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedInvoiceForSample(inv);
-                              setSampleInvoiceOpen(true);
-                            }}
-                            className="p-1 text-gray-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition cursor-pointer"
-                            title="Preview Invoice PDF"
-                          >
-                            <span className="material-symbols-outlined text-[17px]">visibility</span>
-                          </button>
-
-                          {/* Record Payment (if balance > 0 and not void) */}
-                          {!isVoid && inv.calculatedBalanceUsd > 0 && (
+                            {/* Preview Tax Invoice PDF */}
                             <button
                               type="button"
                               onClick={() => {
-                                setPaymentPresetInvoice(inv);
-                                setRecordPaymentOpen(true);
+                                setSelectedInvoiceForSample(inv);
+                                setSampleInvoiceVariant('tax');
+                                setSampleInvoiceOpen(true);
                               }}
-                              className="px-2 py-0.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-md transition flex items-center gap-1 cursor-pointer"
-                              title="Record Payment"
+                              className="w-8 h-8 rounded-xl border border-gray-200 bg-white text-gray-600 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50 flex items-center justify-center transition cursor-pointer"
+                              title="Preview Tax Invoice PDF"
                             >
-                              <span className="material-symbols-outlined text-[13px]">payments</span>
-                              <span>Pay</span>
+                              <span className="material-symbols-outlined text-[17px]">visibility</span>
                             </button>
-                          )}
 
-                          {/* Edit Invoice */}
-                          {!isVoid && (
+                            {/* Preview Proforma Invoice PDF */}
                             <button
                               type="button"
                               onClick={() => {
-                                setSelectedInvoiceForEdit(inv);
-                                setEditInvoiceOpen(true);
+                                setSelectedInvoiceForSample(inv);
+                                setSampleInvoiceVariant('proforma');
+                                setSampleInvoiceOpen(true);
                               }}
-                              className="p-1 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition cursor-pointer"
-                              title="Edit Invoice"
+                              className="w-8 h-8 rounded-xl border border-amber-200 bg-white text-amber-600 hover:text-amber-700 hover:border-amber-300 hover:bg-amber-50 flex items-center justify-center transition cursor-pointer"
+                              title="Preview Proforma Invoice"
                             >
-                              <span className="material-symbols-outlined text-[17px]">edit</span>
+                              <span className="material-symbols-outlined text-[17px]">request_quote</span>
                             </button>
-                          )}
 
-                          {/* Void Invoice */}
-                          {!isVoid && (
+                            {/* View Details Drawer */}
                             <button
                               type="button"
-                              onClick={() => {
-                                setInvoiceToVoid(inv);
-                                setVoidModalOpen(true);
-                              }}
-                              className="p-1 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                              title="Void Invoice"
+                              onClick={() => handleOpenDrawer(inv)}
+                              className="w-8 h-8 rounded-xl border border-gray-200 bg-white text-gray-600 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50 flex items-center justify-center transition cursor-pointer"
+                              title="View Invoice Details"
                             >
-                              <span className="material-symbols-outlined text-[17px]">block</span>
+                              <span className="material-symbols-outlined text-[17px]">info</span>
                             </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
 
-        {/* Pagination Footer */}
-        {totalRecords > 0 && (
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between px-6 py-3 border-t border-gray-100 text-xs text-gray-500 gap-3">
-            <div className="flex items-center gap-3">
+                            {/* Edit Invoice */}
+                            {!isVoid && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedInvoiceForEdit(inv);
+                                  setEditInvoiceOpen(true);
+                                }}
+                                className="w-8 h-8 rounded-xl border border-gray-200 bg-white text-gray-600 hover:text-gray-900 hover:bg-gray-100 flex items-center justify-center transition cursor-pointer"
+                                title="Edit Invoice"
+                              >
+                                <span className="material-symbols-outlined text-[17px]">edit</span>
+                              </button>
+                            )}
+
+                            {/* Void Invoice */}
+                            {!isVoid && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setInvoiceToVoid(inv);
+                                  setVoidModalOpen(true);
+                                }}
+                                className="w-8 h-8 rounded-xl border border-rose-200 bg-white text-rose-500 hover:text-rose-700 hover:bg-rose-50 flex items-center justify-center transition cursor-pointer"
+                                title="Void Invoice"
+                              >
+                                <span className="material-symbols-outlined text-[17px]">block</span>
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Row D: Footer / Pagination */}
+          {totalRecords > 0 && (
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between px-5 py-3.5 border-t border-gray-100 text-xs text-gray-500 gap-3">
               <span>
-                Showing <span className="font-bold text-gray-800">{(safePage - 1) * pageSize + 1}</span> to{' '}
-                <span className="font-bold text-gray-800">{Math.min(safePage * pageSize, totalRecords)}</span> of{' '}
-                <span className="font-bold text-gray-800">{totalRecords}</span> entries
+                Showing <span className="font-semibold text-gray-800">{(safePage - 1) * pageSize + 1}</span> to{' '}
+                <span className="font-semibold text-gray-800">{Math.min(safePage * pageSize, totalRecords)}</span> of{' '}
+                <span className="font-semibold text-gray-800">{totalRecords}</span> entries
               </span>
 
-              <div className="flex items-center gap-1.5 ml-2">
-                <span className="text-[11px] text-gray-400">Rows:</span>
-                <select
-                  value={pageSize}
-                  onChange={(e) => {
-                    setPageSize(Number(e.target.value));
-                    setCurrentPage(1);
-                  }}
-                  className="text-xs bg-white border border-gray-200 rounded-lg px-2 py-0.5 text-gray-700 focus:outline-none cursor-pointer"
-                >
-                  {[10, 25, 50, 100].map((sz) => (
-                    <option key={sz} value={sz}>
-                      {sz}
-                    </option>
-                  ))}
-                </select>
+              <div className="flex items-center gap-3 self-end sm:self-auto">
+                <div className="flex items-center gap-1.5">
+                  <span>Rows:</span>
+                  <select
+                    value={pageSize}
+                    onChange={(e) => {
+                      setPageSize(Number(e.target.value));
+                      setCurrentPage(1);
+                    }}
+                    className="text-xs bg-white border border-gray-200 rounded-lg px-2 py-0.5 text-gray-700 font-semibold focus:outline-none cursor-pointer"
+                  >
+                    {[10, 25, 50, 100].map((sz) => (
+                      <option key={sz} value={sz}>
+                        {sz}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <span className="text-gray-300">·</span>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    className="p-1 rounded-lg border border-gray-200 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                    title="Previous Page"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">chevron_left</span>
+                  </button>
+
+                  <span className="px-2 text-xs font-semibold text-gray-700">
+                    Page {safePage} of {totalPages}
+                  </span>
+
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    className="p-1 rounded-lg border border-gray-200 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                    title="Next Page"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">chevron_right</span>
+                  </button>
+                </div>
               </div>
             </div>
-
-            <div className="flex items-center gap-1 self-end sm:self-auto">
-              <button
-                type="button"
-                disabled={safePage <= 1}
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="p-1 rounded-lg border border-gray-200 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
-                title="Previous Page"
-              >
-                <span className="material-symbols-outlined text-[16px]">chevron_left</span>
-              </button>
-
-              <span className="px-2 text-xs font-semibold text-gray-700">
-                Page {safePage} of {totalPages}
-              </span>
-
-              <button
-                type="button"
-                disabled={safePage >= totalPages}
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="p-1 rounded-lg border border-gray-200 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
-                title="Next Page"
-              >
-                <span className="material-symbols-outlined text-[16px]">chevron_right</span>
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
 
       {/* 6. Comprehensive Invoice Detail Drawer */}
       {selectedInvoice && (
@@ -1103,6 +1077,17 @@ export default function ClientInvoicesPage() {
               onClick: () => {
                 setDrawerOpen(false);
                 setSelectedInvoiceForSample(selectedInvoice);
+                setSampleInvoiceVariant('tax');
+                setSampleInvoiceOpen(true);
+              }
+            },
+            {
+              label: 'Proforma PDF',
+              icon: 'request_quote',
+              onClick: () => {
+                setDrawerOpen(false);
+                setSelectedInvoiceForSample(selectedInvoice);
+                setSampleInvoiceVariant('proforma');
                 setSampleInvoiceOpen(true);
               }
             },
@@ -1400,6 +1385,9 @@ export default function ClientInvoicesPage() {
         isOpen={sampleInvoiceOpen}
         onClose={() => setSampleInvoiceOpen(false)}
         invoice={selectedInvoiceForSample}
+        clientPos={clientPos}
+        allInvoices={enrichedInvoices}
+        variant={sampleInvoiceVariant}
       />
 
       {/* Void Invoice Modal (Mandatory reason) */}

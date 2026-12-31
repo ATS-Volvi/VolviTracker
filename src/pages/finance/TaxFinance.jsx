@@ -853,7 +853,7 @@ export const TaxFinance = () => {
                 <label className="block text-gray-700 font-semibold mb-1">Challan / CIN Number</label>
                 <input
                   type="text"
-                  placeholder="e.g. CIN-2024-00918"
+                  placeholder=""
                   className="w-full border rounded-lg p-2"
                 />
               </div>
@@ -861,7 +861,7 @@ export const TaxFinance = () => {
                 <label className="block text-gray-700 font-semibold mb-1">Amount (USD)</label>
                 <input
                   type="number"
-                  placeholder="e.g. 15000"
+                  placeholder=""
                   className="w-full border rounded-lg p-2"
                 />
               </div>

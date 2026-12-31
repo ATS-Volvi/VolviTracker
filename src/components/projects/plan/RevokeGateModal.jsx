@@ -84,7 +84,7 @@ export function RevokeGateModal({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               required
-              placeholder="e.g. Critical defect INT-04 discovered during downstream integration; re-testing required."
+              placeholder=""
               className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-hidden focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
             />
           </div>

@@ -269,7 +269,7 @@ const Login = () => {
                 <input
                   type="email"
                   className="input-field pl-9 text-sm"
-                  placeholder="name@volvitech.com"
+                  placeholder=""
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   autoComplete="email"
@@ -371,7 +371,7 @@ const Login = () => {
               <input
                 type="email"
                 className="input-field text-sm"
-                placeholder="swastik@volvitech.com"
+                placeholder=""
                 value={signupEmail}
                 onChange={(e) => setSignupEmail(e.target.value)}
                 required

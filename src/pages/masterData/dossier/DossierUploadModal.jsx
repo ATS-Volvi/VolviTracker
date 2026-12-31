@@ -67,7 +67,7 @@ export default function DossierUploadModal({
             <input
               type="text"
               required
-              placeholder="e.g. Commercial Registry Certificate 2026"
+              placeholder=""
               value={newDocTitle}
               onChange={(e) => setNewDocTitle(e.target.value)}
               className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
@@ -109,7 +109,7 @@ export default function DossierUploadModal({
               rows={2}
               value={newDocNotes}
               onChange={(e) => setNewDocNotes(e.target.value)}
-              placeholder="e.g. Executed and stamped by Managing Director on Sept 25th"
+              placeholder=""
               className="w-full px-3 py-2 border border-gray-200 rounded-xl"
             />
           </div>

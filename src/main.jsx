@@ -5,6 +5,7 @@ import App from './App';
 import { AuthProvider } from './context/AuthContext';
 import { DataProvider } from './context/DataContext';
 import { ToastProvider } from './context/ToastContext';
+import { AppearanceProvider } from './context/AppearanceContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import './index.css';
 
@@ -16,15 +17,17 @@ window.addEventListener('vite:preloadError', () => {
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>
-      <BrowserRouter>
-        <DataProvider>
-          <AuthProvider>
-            <ToastProvider>
-              <App />
-            </ToastProvider>
-          </AuthProvider>
-        </DataProvider>
-      </BrowserRouter>
+      <AppearanceProvider>
+        <BrowserRouter>
+          <DataProvider>
+            <AuthProvider>
+              <ToastProvider>
+                <App />
+              </ToastProvider>
+            </AuthProvider>
+          </DataProvider>
+        </BrowserRouter>
+      </AppearanceProvider>
     </ErrorBoundary>
   </React.StrictMode>
 );

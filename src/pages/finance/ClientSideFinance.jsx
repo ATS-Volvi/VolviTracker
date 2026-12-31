@@ -542,6 +542,8 @@ export const ClientSideFinance = ({ fixedTab }) => {
         isOpen={sampleInvoiceModalOpen}
         onClose={() => setSampleInvoiceModalOpen(false)}
         invoice={selectedInvoiceForSample}
+        clientPos={data.clientPos || []}
+        allInvoices={data.invoices || []}
       />
 
       <EditClientPOModal
