@@ -1,4 +1,5 @@
 import React from 'react';
+import volvitechLogo from '../../../assets/volvitech-logo.png';
 
 export const SampleInvoiceModal = ({ isOpen, onClose, invoice = null, clientPos = [], allInvoices = [], variant = 'tax' }) => {
   if (!isOpen) return null;
@@ -179,6 +180,7 @@ export const SampleInvoiceModal = ({ isOpen, onClose, invoice = null, clientPos 
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <base href="${window.location.origin}/" />
   <title>${pdfFileName}</title>
   ${styleNodes}
   <style>
@@ -331,6 +333,11 @@ export const SampleInvoiceModal = ({ isOpen, onClose, invoice = null, clientPos 
               {/* Header / Brand */}
               <div className="flex flex-col sm:flex-row justify-between items-start gap-6 border-b border-gray-200 pb-6">
                 <div>
+                  <img
+                    src={volvitechLogo}
+                    alt="Volvitech"
+                    className="h-9 sm:h-10 w-auto object-contain mb-2.5"
+                  />
                   <div className="text-xl sm:text-2xl font-black text-blue-700 font-display tracking-tight">
                     {entityInfo.companyName}
                   </div>
